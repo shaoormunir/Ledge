@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 /*
  **  iTermApplicationDelegate.m
  **
@@ -2730,8 +2731,7 @@ static iTermKeyEventReplayer *gReplayer;
         DLog(@"Launched in quiet mode. Return early.");
         // iTerm2 was launched with "open file" that turns off startup activities.
         [_untitledWindowStateMachine didFinishInitialization];
-        [[iTermSoftwareUpdater shared] start];
-        [[iTermBackupUpdateChecker shared] start];
+        [self startScheduledUpdates];
         return;
     }
     [[iTermController sharedInstance] setStartingUp:YES];
@@ -2779,6 +2779,14 @@ static iTermKeyEventReplayer *gReplayer;
     // the second launch Sparkle shows its permission prompt, which is an ordinary
     // window; started any earlier, the first terminal window would open on top
     // of it and take focus.
+    [self startScheduledUpdates];
+}
+
+- (void)startScheduledUpdates {
+    // Upstream update feeds distribute builds without this fork's changes.
+    if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"org.shaoormunir.iterm2.dropdown"]) {
+        return;
+    }
     [[iTermSoftwareUpdater shared] start];
     // Independent of Sparkle: a second appcast that is published only when Sparkle
     // itself is known to be broken in a shipped version.

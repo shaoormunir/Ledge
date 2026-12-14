@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 #import "iTermProfileHotKey.h"
 
 #import "DebugLogging.h"
@@ -6,6 +7,8 @@
 #import "NSScreen+iTerm.h"
 #import "NSWorkspace+iTerm.h"
 #import "PseudoTerminal.h"
+#import "PseudoTerminal+WindowStyle.h"
+#import "../TerminalView/iTermDropdown.h"
 #import "SolidColorView.h"
 #import "iTermAdvancedSettingsModel.h"
 #import "iTermApplication.h"
@@ -515,6 +518,19 @@ static NSString *const kArrangement = @"Arrangement";
     }];
 }
 
+- (void)configureAnimation:(NSAnimationContext *)context opening:(BOOL)opening {
+    const NSTimeInterval base = [iTermAdvancedSettingsModel hotkeyTermAnimationDuration];
+    if (iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+        NSString *key = opening ? @"DropdownOpenDuration" : @"DropdownCloseDuration";
+        id value = [[iTermUserDefaults userDefaults] objectForKey:key];
+        context.duration = iTermDropdownDuration(value, base, opening);
+        context.timingFunction = iTermDropdownCurve(opening);
+    } else {
+        context.duration = base;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+    }
+}
+
 - (void)rollInAnimatingInDirection:(iTermAnimationDirection)direction {
     [self moveToPreferredScreen];
     self.windowController.window.alphaValue = 0;
@@ -529,8 +545,7 @@ static NSString *const kArrangement = @"Arrangement";
     }
 
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext * _Nonnull context) {
-        [context setDuration:[iTermAdvancedSettingsModel hotkeyTermAnimationDuration]];
-        [context setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn]];
+        [self configureAnimation:context opening:YES];
         [self.windowController.window.animator setFrame:destination display:NO];
         [self.windowController.window.animator setAlphaValue:1];
     }
@@ -551,8 +566,7 @@ static NSString *const kArrangement = @"Arrangement";
     __block BOOL canceled = NO;
 
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext * _Nonnull context) {
-        [context setDuration:[iTermAdvancedSettingsModel hotkeyTermAnimationDuration]];
-        [context setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn]];
+        [self configureAnimation:context opening:NO];
         [self.windowController.window.animator setFrame:destination display:NO];
         [self.windowController.window.animator setAlphaValue:0];
     }

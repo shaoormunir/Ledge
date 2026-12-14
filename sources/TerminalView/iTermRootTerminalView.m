@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 //
 //  iTermRootTerminalView.m
 //  iTerm2
@@ -7,6 +8,7 @@
 //
 
 #import "iTermRootTerminalView.h"
+#import "iTermDropdown.h"
 
 #import "DebugLogging.h"
 #import "iTermLayoutCalculatorTypes.h"
@@ -241,6 +243,7 @@ typedef struct {
 
     iTermWindowBorderView *_windowBorderView;
     BOOL _cornerRadiusDetectionFailed;
+    iTermDropdownMaskState _dropdownMask;
 
     iTermImageView *_backgroundImage;
     iTermLayerBackedSolidColorView *_notchMask;
@@ -1326,7 +1329,23 @@ static NSColor *iTermWindowBorderColorFromSetting(NSString *setting) {
     return MAX(0, cached.doubleValue);
 }
 
+- (void)setDropdownCornersEnabled:(BOOL)enabled {
+    if (enabled == _dropdownMask.enabled) {
+        return;
+    }
+    if (enabled) {
+        self.wantsLayer = YES;
+    }
+    iTermDropdownMask(self.layer, self.isFlipped, enabled, &_dropdownMask);
+    [self updateBorderViews];
+}
+
 - (void)updateBorderViews {
+    // The system-radius stroke would draw a second rounded top inside the mask.
+    if (_dropdownMask.enabled) {
+        _windowBorderView.hidden = YES;
+        return;
+    }
     NSWindow *window = self.window;
 
     // Hide the border until the detector has cached a radius for this window

@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 //
 //  PseudoTerminal+WindowStyle.m
 //  iTerm2SharedARC
@@ -155,7 +156,8 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
     }
 
     const BOOL panel = (hotkeyWindowType == iTermHotkeyWindowTypeFloatingPanel) || (windowType == WINDOW_TYPE_ACCESSORY);
-    const BOOL compact = [PseudoTerminal windowType:windowType shouldBeCompactWithSavedWindowType:savedWindowType];
+    const BOOL compact = !iTermIsTopDropdown(windowType, hotkeyWindowType) &&
+        [PseudoTerminal windowType:windowType shouldBeCompactWithSavedWindowType:savedWindowType];
     Class windowClass;
     if (panel) {
         if (compact) {
@@ -183,7 +185,9 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
         // macOS 26 forces me to use the .titled window style and set
         // titleVisibility to .hidden. If I don't use .titled then the window
         // gets ugly square corners.
-        myWindow.titleVisibility = [PseudoTerminal shouldHideWindowTitleForWindowType:windowType] ? NSWindowTitleHidden : NSWindowTitleVisible;
+        if (styleMask & NSWindowStyleMaskTitled) {
+            myWindow.titleVisibility = [PseudoTerminal shouldHideWindowTitleForWindowType:windowType] ? NSWindowTitleHidden : NSWindowTitleVisible;
+        }
     }
     if (windowType != WINDOW_TYPE_LION_FULL_SCREEN) {
         // For some reason, you don't always get the frame you requested. I saw
@@ -318,6 +322,10 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
     // whether there is a full screen content view based on the *saved* window type, since it wants
     // to preserve the value when entering full screen.
     _savedWindowType = newWindowType;
+    // Switching between two otherwise chromeless styles may now require a
+    // different NSWindow subclass and frame, even without a visible title.
+    const BOOL changesDropdown = iTermIsTopDropdown(self.windowType, self.hotkeyWindowType) !=
+        iTermIsTopDropdown(newWindowType, self.hotkeyWindowType);
 
     switch (newWindowType) {
         case WINDOW_TYPE_TOP_PERCENTAGE:
@@ -329,7 +337,7 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
         case WINDOW_TYPE_LEFT_CELLS:
         case WINDOW_TYPE_RIGHT_CELLS:
             DLog(@"edge-attached");
-            if ([self windowTypeHasTitleBar:self.windowType]) {
+            if (changesDropdown || [self windowTypeHasTitleBar:self.windowType]) {
                 DLog(@"Window type has title bar");
                 [self updateWindowForWindowType:newWindowType];
                 _percentage.width = -1;
@@ -388,7 +396,7 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
         case WINDOW_TYPE_NO_TITLE_BAR:
         case WINDOW_TYPE_CENTERED_NO_TITLE_BAR:
             DLog(@"No title bar");
-            if ([self windowTypeHasTitleBar:self.windowType]) {
+            if (changesDropdown || [self windowTypeHasTitleBar:self.windowType]) {
                 DLog(@"Window type has title bar");
                 [self updateWindowForWindowType:newWindowType];
                 self.windowType = newWindowType;
@@ -438,12 +446,22 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
     iTermRootTerminalView *contentView = self.contentView;
     [contentView removeFromSuperview];
     self.window.contentView = contentView;
+    [self applyDropdownStyleForType:newWindowType];
     self.window.opaque = NO;
     self.window.delegate = self;
     self.isReplacingWindow = YES;
     [oldWindow close];
     self.isReplacingWindow = NO;
     return YES;
+}
+
+- (void)applyDropdownStyleForType:(iTermWindowType)type {
+    const BOOL enabled = iTermIsTopDropdown(type, self.hotkeyWindowType);
+    if (enabled) {
+        self.window.opaque = NO;
+        self.window.backgroundColor = NSColor.clearColor;
+    }
+    [self.contentView setDropdownCornersEnabled:enabled];
 }
 
 - (iTermWindowType)windowTypeImpl {
@@ -1133,6 +1151,10 @@ BOOL iTermWindowTypeIsCompact(iTermWindowType windowType) {
     if (![iTermAdvancedSettingsModel allowLiveResize]) {
         resizable = 0;
     }
+    // AppKit rounds all four corners of a titled window, even with a hidden title.
+    if (iTermIsTopDropdown(windowType, hotkeyWindowType)) {
+        return mask | NSWindowStyleMaskBorderless | resizable;
+    }
     switch (iTermThemedWindowType(windowType)) {
         case WINDOW_TYPE_TOP_PERCENTAGE:
         case WINDOW_TYPE_BOTTOM_PERCENTAGE:
@@ -1217,11 +1239,14 @@ BOOL iTermWindowTypeIsCompact(iTermWindowType windowType) {
     _settingStyleMask = YES;
     self.window.styleMask = styleMask;
     _settingStyleMask = NO;
+    [self applyDropdownStyleForType:self.windowType];
 
     // macOS 26 may reset titleVisibility when style mask changes.
     // Ensure it remains correct for the current window type.
     if (@available(macOS 26, *)) {
-        self.window.titleVisibility = [PseudoTerminal shouldHideWindowTitleForWindowType:self.windowType] ? NSWindowTitleHidden : NSWindowTitleVisible;
+        if (styleMask & NSWindowStyleMaskTitled) {
+            self.window.titleVisibility = [PseudoTerminal shouldHideWindowTitleForWindowType:self.windowType] ? NSWindowTitleHidden : NSWindowTitleVisible;
+        }
     }
 }
 

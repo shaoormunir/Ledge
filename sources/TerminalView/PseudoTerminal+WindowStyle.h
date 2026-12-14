@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 //
 //  PseudoTerminal+WindowStyle.h
 //  iTerm2SharedARC
@@ -12,7 +13,14 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL iTermWindowTypeIsCompact(iTermWindowType windowType);
 iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType);
 
+static inline BOOL iTermIsTopDropdown(iTermWindowType type, iTermHotkeyWindowType hotkey) {
+    return hotkey != iTermHotkeyWindowTypeNone &&
+           (type == WINDOW_TYPE_TOP_PERCENTAGE || type == WINDOW_TYPE_TOP_CELLS);
+}
+
 @interface PseudoTerminal (WindowStyle)
+
+- (void)applyDropdownStyleForType:(iTermWindowType)type;
 
 + (NSWindowStyleMask)styleMaskForWindowType:(iTermWindowType)windowType
                             savedWindowType:(iTermWindowType)savedWindowType

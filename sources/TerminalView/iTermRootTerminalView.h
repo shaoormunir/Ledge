@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 //
 //  iTermRootTerminalView.h
 //  iTerm2
@@ -99,6 +100,7 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelMargin;
 extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 
 @interface iTermRootTerminalView : SolidColorView
+- (void)setDropdownCornersEnabled:(BOOL)enabled;
 
 // TODO: Get rid of this
 @property(nonatomic, weak) id<iTermRootTerminalViewDelegate> delegate;

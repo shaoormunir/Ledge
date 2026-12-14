@@ -29,6 +29,8 @@ jobs:
           xcodebuild -version | diff -u last-xcode-version -
           xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
           command -v envsubst || brew install gettext
+      - name: Test dropdown policies
+        run: tools/test-dropdown.sh
       - name: Build development app
         run: |
           tools/build.sh Development || {

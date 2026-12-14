@@ -1,6 +1,8 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 #import "PseudoTerminal+Private.h"
 #import "PseudoTerminal+TouchBar.h"
 #import "PseudoTerminal+WindowStyle.h"
+#import "iTermDropdown.h"
 #import "PseudoTerminal.h"
 
 #import "CapturedOutput.h"
@@ -859,6 +861,7 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
                                        tabBarDelegate:self
                                              delegate:self] autorelease];
     self.window.contentView = _contentView;
+    [self applyDropdownStyleForType:windowType];
     if (hotkeyWindowType == iTermHotkeyWindowTypeNone) {
         self.window.alphaValue = 1;
     } else {
@@ -6432,7 +6435,12 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
                                        windowSizeHelper:_windowSizeHelper
                                                  screen:screen
                                                  window:self.window] autorelease];
-    return [canonicalizer canonicalized];
+    NSRect result = [canonicalizer canonicalized];
+    if (!preserveSize && screen && iTermIsTopDropdown(windowType, self.hotkeyWindowType)) {
+        NSDictionary *sizes = [[iTermUserDefaults userDefaults] dictionaryForKey:@"DropdownDisplaySizes"];
+        result = iTermDropdownFrame(result, screenVisibleFrameIgnoringHiddenDock, sizes[screen.localizedName]);
+    }
+    return result;
 }
 
 - (void)screenParametersDidChange {
@@ -11656,6 +11664,10 @@ deferringExpansion:(BOOL)deferExpansion {
         case TAB_STYLE_DARK_HIGH_CONTRAST:
             [self safeSetAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
             break;
+    }
+    if (iTermIsTopDropdown(self.windowType, self.hotkeyWindowType)) {
+        self.window.backgroundColor = NSColor.clearColor;
+        return;
     }
     self.window.backgroundColor = self.anyPaneIsTransparent ? [[NSColor clearColor] colorWithAlphaComponent:0.01] : [NSColor windowBackgroundColor];
     self.window.titlebarAppearsTransparent = [self titleBarShouldAppearTransparent];  // Keep it from showing content from other windows behind it. Issue 7108.
