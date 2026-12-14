@@ -1,0 +1,48 @@
+name: Dropdown for Apple silicon
+on:
+  workflow_dispatch:
+  push:
+    branches: [dropdown]
+    paths:
+      - 'sources/**'
+      - 'plists/**'
+      - 'tools/*dropdown*'
+      - 'tests/*dropdown*'
+      - '.github/workflows/dropdown.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      BUILD_DIR: ${{ github.workspace }}/tmp/products
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -version | diff -u last-xcode-version -
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          command -v envsubst || brew install gettext
+      - name: Build development app
+        run: |
+          tools/build.sh Development || {
+            grep -m 30 -Ei 'error:|failed|not found|no such file|missing' tmp/build.log || true
+            tail -50 tmp/build.log
+            exit 1
+          }
+      - name: Package isolated local build
+        run: |
+          tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          ditto -c -k --keepParent "iTerm2 Dropdown.app" Dropdown-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dropdown-arm64
+          path: ${{ runner.temp }}/Dropdown-arm64.zip
+          retention-days: 7

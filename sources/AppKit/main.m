@@ -1,3 +1,4 @@
+// iTerm2 Dropdown • modified 2026-12-14 for the independent development build.
 // -*- mode:objc -*-
 // $Id: main.m,v 1.2 2008-08-29 23:35:29 delx Exp $
 //
@@ -65,6 +66,13 @@ int main(int argc, const char *argv[]) {
             iTermFileDescriptorSetSocketNamePrefix(prefix.UTF8String);
             break;
         }
+    }
+    // Finder launches the packaged fork without the development -suite argument.
+    if (![iTermUserDefaults customSuiteName] &&
+        [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"org.shaoormunir.iterm2.dropdown"]) {
+        NSString *suite = @"iTerm2-Dropdown";
+        [iTermUserDefaults setCustomSuiteName:suite];
+        iTermFileDescriptorSetSocketNamePrefix([suite stringByAppendingString:@".socket."].UTF8String);
     }
     [iTermInstanceLock acquire];
     if ([[iTermUserDefaults userDefaults] boolForKey:@"MetalCaptureEnabled"]) {
