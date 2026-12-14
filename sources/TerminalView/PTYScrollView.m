@@ -1,3 +1,4 @@
+// Modified for Ledge, 2026-12-14.
 /*
  **  PTYScrollView.m
  **
@@ -45,7 +46,46 @@
 @property (nonatomic, strong) iTermScrollAccumulator *accumulator;
 @end
 
-@implementation PTYScroller
+@implementation PTYScroller {
+    BOOL _requestedHidden;
+}
+
+// The system can request an overlay several times as the window is ordered in.
+// Keep its actual style, geometry and scroll mechanics intact. Remember AppKit's
+// latest request so the first real scroll restores exactly the native state.
+- (void)quietOverlayForDropdown {
+    if (_quietForDropdown || self.scrollerStyle != NSScrollerStyleOverlay) {
+        return;
+    }
+    _requestedHidden = self.isHidden;
+    _quietForDropdown = YES;
+    [super setHidden:YES];
+    [self.ptyScrollerDelegate ptyScrollerDidTransitionToState:self.ptyScrollerState];
+}
+
+- (void)setHidden:(BOOL)hidden {
+    if (_quietForDropdown) {
+        _requestedHidden = hidden;
+        return;
+    }
+    [super setHidden:hidden];
+}
+
+- (void)resumeDropdownOverlay {
+    if (!_quietForDropdown) {
+        return;
+    }
+    _quietForDropdown = NO;
+    [super setHidden:_requestedHidden];
+    [self.ptyScrollerDelegate ptyScrollerDidTransitionToState:self.ptyScrollerState];
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow {
+    if (self.window && self.window != newWindow) {
+        [self resumeDropdownOverlay];
+    }
+    [super viewWillMoveToWindow:newWindow];
+}
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     self = [super initWithFrame:frameRect];
@@ -84,6 +124,9 @@
 }
 
 - (void)setScrollerStyle:(NSScrollerStyle)scrollerStyle {
+    if (scrollerStyle != NSScrollerStyleOverlay) {
+        [self resumeDropdownOverlay];
+    }
     DLog(@"%@: set scroller style to %@ from %@:\n%@", self, @(scrollerStyle), @(self.scrollerStyle), [NSThread callStackSymbols]);
 
     if (scrollerStyle != NSScrollerStyleOverlay) {
@@ -115,6 +158,9 @@
 }
 
 - (void)setUserScroll:(BOOL)userScroll {
+    if (userScroll) {
+        [self resumeDropdownOverlay];
+    }
     if (!userScroll && _userScroll) {
         [_accumulator reset];
     }
@@ -203,6 +249,7 @@
 
 // Support for dictation on macOS 14+. Issue 5715.
 - (void)it_scrollViewWillStartLiveScroll:(id)sender {
+    [self.ptyVerticalScroller resumeDropdownOverlay];
     if (@available(macOS 14.0, *)) {
         NSView<NSTextInputClient> *textInputClient = [self findTextInputClient];
         [textInputClient.inputContext textInputClientWillStartScrollingOrZooming];
@@ -260,6 +307,9 @@
 // We HAVE to call super when the scroll bars are not hidden because otherwise
 // you get issue 6637.
 - (void)scrollWheel:(NSEvent *)event {
+    if (event.scrollingDeltaY != 0) {
+        [self.ptyVerticalScroller resumeDropdownOverlay];
+    }
     if (self.hasVerticalScroller && ![iTermAdvancedSettingsModel fastTrackpad]) {
         if ([iTermAdvancedSettingsModel fixMouseWheel]) {
             NSEvent *fixed = [event eventByRoundingScrollWheelClicksAwayFromZero];

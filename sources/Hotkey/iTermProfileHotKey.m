@@ -8,6 +8,10 @@
 #import "NSWorkspace+iTerm.h"
 #import "PseudoTerminal.h"
 #import "PseudoTerminal+WindowStyle.h"
+#import "PTYScrollView.h"
+#import "PTYSession.h"
+#import "PTYTab.h"
+#import "SessionView.h"
 #import "../TerminalView/iTermDropdown.h"
 #import "SolidColorView.h"
 #import "iTermAdvancedSettingsModel.h"
@@ -762,6 +766,15 @@ static NSString *const kArrangement = @"Arrangement";
     });
 }
 
+- (void)quietDropdownScrollers {
+    if (!iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+        return;
+    }
+    for (PTYSession *session in self.windowController.currentTab.sessions) {
+        [session.view.verticalScroller quietOverlayForDropdown];
+    }
+}
+
 - (void)rollInAnimated:(BOOL)animated {
     RLog(@"Roll in [show] hotkey window");
     if (_rollingIn) {
@@ -773,6 +786,7 @@ static NSString *const kArrangement = @"Arrangement";
         return;
     }
     _rollingIn = YES;
+    [self quietDropdownScrollers];
     if (self.windowController.windowType == WINDOW_TYPE_TRADITIONAL_FULL_SCREEN) {
         // This has to be done before making it key or the dock will be hidden based on the
         // display it was last on, not the display it will be on. I think it might be safe to
@@ -856,6 +870,7 @@ static NSString *const kArrangement = @"Arrangement";
 
     _rollOutStage = iTermHotkeyRollOutStageAnimating;
     _rollOutCancelable = YES;
+    [self quietDropdownScrollers];
 
     if ([iTermProfilePreferences boolForKey:KEY_HOTKEY_ANIMATE inProfile:self.profile]) {
         switch (self.windowController.windowType) {

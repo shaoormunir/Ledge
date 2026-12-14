@@ -1,6 +1,6 @@
 Version TBD (unreleased; built off master)
 
-iTerm2 Dropdown fork, 2026-12-14
+Ledge fork, 2026-12-14
 
 Improvements
 
@@ -14,6 +14,8 @@ Improvements
 - The dropdown slows as it opens and closes
   faster. You can set the two durations and
   choose a window size for each display.
+- Overlay scrollbars stay hidden when the
+  dropdown opens. Scroll to show them again.
 - The separate app is now called Ledge. It
   keeps your existing profiles and hotkey.
 - Blur stays on during the slide so the

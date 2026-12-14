@@ -1,3 +1,4 @@
+// Modified for Ledge, 2026-12-14.
 #import "SessionView.h"
 #import "DebugLogging.h"
 #import "FutureMethods.h"
@@ -515,10 +516,10 @@ NSString *const SessionViewWasSelectedForInspectionNotification = @"SessionViewW
         _smearView.hidden = hidden;
     }
     if (_searchResultsMinimap) {
-        _searchResultsMinimap.hidden = hidden;
+        _searchResultsMinimap.hidden = hidden || self.verticalScroller.quietForDropdown;
     }
     if (_marksMinimap) {
-        _marksMinimap.hidden = hidden;
+        _marksMinimap.hidden = hidden || self.verticalScroller.quietForDropdown;
     }
 }
 
@@ -2991,6 +2992,10 @@ typedef NS_OPTIONS(NSUInteger, iTermCornerFlags) {
     if (![iTermAdvancedSettingsModel showLocationsInScrollbar]) {
         return;
     }
+    // These indicators are siblings of the scroll view, outside the scroller.
+    const BOOL hideIndicators = _scrollview.hidden || self.verticalScroller.quietForDropdown;
+    _searchResultsMinimap.hidden = hideIndicators;
+    _marksMinimap.hidden = hideIndicators;
     const CGFloat maxAlpha = _scrollview.verticalScroller.effectiveAppearance.it_isDark ? 0.5 : 0.75;
     switch (state) {
         case PTYScrollerStateLegacy:

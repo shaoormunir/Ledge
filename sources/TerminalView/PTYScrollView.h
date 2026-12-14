@@ -1,4 +1,5 @@
 // -*- mode:objc -*-
+// Modified for Ledge, 2026-12-14.
 // $Id: PTYScrollView.h,v 1.6 2004-03-14 06:05:38 ujwal Exp $
 /*
  **  PTYScrollView.h
@@ -47,6 +48,9 @@ typedef NS_ENUM(NSUInteger, PTYScrollerState) {
 @property(nonatomic, assign) id<PTYScrollerDelegate> ptyScrollerDelegate;
 @property(nonatomic, assign) BOOL userScroll;
 @property(nonatomic, readonly) PTYScrollerState ptyScrollerState;
+// Suppress the automatic overlay flash when a top hotkey window orders in.
+@property(nonatomic, readonly) BOOL quietForDropdown;
+- (void)quietOverlayForDropdown;
 
 @end
 

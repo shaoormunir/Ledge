@@ -176,15 +176,21 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
 // window so the test needs neither a running shell nor a global shortcut.
 #import "iTermProfileHotKey.h"
 #import "PseudoTerminal.h"
+#import "PTYScrollView.h"
+#import "SessionView.h"
 #import "../sources/TerminalView/iTermDropdown.h"
 
 @interface iTermProfileHotKey (DropdownTesting)
 - (void)slideDropdownOpening:(BOOL)opening causedByKeypress:(BOOL)keypress;
+- (void)quietDropdownScrollers;
 @end
 
 @interface DropdownSlideController : NSWindowController
 @property(nonatomic) NSInteger blurChecks;
 @property(nonatomic) NSInteger blurDisables;
+@property(nonatomic) iTermWindowType windowType;
+@property(nonatomic) iTermHotkeyWindowType hotkeyWindowType;
+@property(nonatomic, copy) NSArray<NSViewController *> *sessions;
 @end
 
 @implementation DropdownSlideController
@@ -211,6 +217,95 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
 @end
 
 @implementation DropdownSlideTests
+- (void)testOrderingInDoesNotFlashAnOverlayWithScrollback {
+    const NSRect frame = NSMakeRect(0, 0, 410, 220);
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:frame
+                                                 styleMask:NSWindowStyleMaskBorderless
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+    window.releasedWhenClosed = NO;
+    window.alphaValue = 0;
+    PTYScrollView *scroll = [[PTYScrollView alloc] initWithFrame:frame hasVerticalScroller:YES];
+    scroll.scrollerStyle = NSScrollerStyleOverlay;
+    scroll.documentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 410, 3000)];
+    [window.contentView addSubview:scroll];
+    [scroll.contentView scrollToPoint:NSMakePoint(0, 600)];
+    const NSRect position = scroll.documentVisibleRect;
+    PTYScroller *bar = scroll.ptyVerticalScroller;
+    for (NSInteger cycle = 0; cycle < 2; cycle++) {
+        [bar quietOverlayForDropdown];
+        [window orderFront:nil];
+        [scroll flashScrollers];
+        [window displayIfNeeded];
+        XCTAssertTrue(bar.hidden);
+        XCTAssertTrue(NSEqualRects(position, scroll.documentVisibleRect));
+        [NSNotificationCenter.defaultCenter postNotificationName:NSScrollViewWillStartLiveScrollNotification
+                                                         object:scroll];
+        XCTAssertFalse(bar.quietForDropdown);
+        [window orderOut:nil];
+    }
+    [window close];
+}
+
+- (void)testDropdownScrollerWaitsForInputInEachPane {
+    DropdownSlideHotKey *key = [[DropdownSlideHotKey alloc] initWithShortcuts:@[]
+                                                        hasModifierActivation:NO
+                                                           modifierActivation:0
+                                                                      profile:@{ @"Guid": NSUUID.UUID.UUIDString }];
+    key.testController = [[DropdownSlideController alloc] initWithWindow:nil];
+    NSMutableArray *sessions = [NSMutableArray array];
+    for (NSInteger i = 0; i < 2; i++) {
+        NSViewController *session = [[NSViewController alloc] init];
+        SessionView *view = [[SessionView alloc] initWithFrame:NSMakeRect(0, 0, 420, 240)];
+        session.view = view;
+        view.scrollview.scrollerStyle = NSScrollerStyleOverlay;
+        view.verticalScroller.hidden = NO;
+        [sessions addObject:session];
+    }
+    key.testController.sessions = sessions;
+    SessionView *left = (SessionView *)key.testController.sessions.firstObject.view;
+    SessionView *right = (SessionView *)key.testController.sessions.lastObject.view;
+    key.testController.windowType = WINDOW_TYPE_TOP_PERCENTAGE;
+    key.testController.hotkeyWindowType = iTermHotkeyWindowTypeNone;
+    [key quietDropdownScrollers];
+    XCTAssertFalse(left.verticalScroller.quietForDropdown);
+    key.testController.hotkeyWindowType = iTermHotkeyWindowTypeFloatingPanel;
+    key.testController.windowType = WINDOW_TYPE_LEFT_PERCENTAGE;
+    [key quietDropdownScrollers];
+    XCTAssertFalse(left.verticalScroller.quietForDropdown);
+    key.testController.windowType = WINDOW_TYPE_TOP_PERCENTAGE;
+    const NSRect original = left.scrollview.contentView.frame;
+    [key quietDropdownScrollers];
+    [key quietDropdownScrollers];
+    left.verticalScroller.hidden = NO;  // AppKit tries to flash the thumb.
+    XCTAssertTrue(left.verticalScroller.hidden);
+    XCTAssertTrue(right.verticalScroller.hidden);
+    XCTAssertTrue(left.scrollview.hasVerticalScroller);
+    XCTAssertTrue(NSEqualRects(original, left.scrollview.contentView.frame));
+    NSView *marks = (NSView *)left.marksMinimap;
+    NSView *search = (NSView *)left.searchResultsMinimap;
+    if (marks) { XCTAssertTrue(marks.hidden); }
+    if (search) { XCTAssertTrue(search.hidden); }
+    [NSNotificationCenter.defaultCenter postNotificationName:NSScrollViewWillStartLiveScrollNotification
+                                                     object:left.scrollview];
+    XCTAssertFalse(left.verticalScroller.hidden);
+    XCTAssertFalse(marks.hidden);
+    XCTAssertFalse(search.hidden);
+    XCTAssertTrue(right.verticalScroller.quietForDropdown);
+    right.verticalScroller.userScroll = YES;
+    XCTAssertFalse(right.verticalScroller.quietForDropdown);
+
+    key.testController.windowType = WINDOW_TYPE_TOP_CELLS;
+    [key quietDropdownScrollers];
+    XCTAssertTrue(left.verticalScroller.quietForDropdown);
+    left.verticalScroller.hidden = YES;
+    left.verticalScroller.userScroll = YES;
+    XCTAssertTrue(left.verticalScroller.hidden);  // Respect AppKit's last request.
+    right.scrollview.scrollerStyle = NSScrollerStyleLegacy;
+    [key quietDropdownScrollers];
+    XCTAssertFalse(right.verticalScroller.quietForDropdown);
+}
+
 - (void)testSlideFinishesWithoutMovingTheWindow {
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 300, 420, 240)
                                                  styleMask:NSWindowStyleMaskBorderless

@@ -15,7 +15,7 @@ plutil -replace CFBundleName -string "Ledge" "$plist"
 plutil -replace CFBundleDisplayName -string "Ledge" "$plist"
 # Distinguish this packaging revision from earlier same-day builds in Launch Services.
 version=$(plutil -extract CFBundleVersion raw "$plist")
-plutil -replace CFBundleVersion -string "$version.1" "$plist"
+plutil -replace CFBundleVersion -string "$version.2" "$plist"
 # Compile the layered macOS icon alongside the existing menu assets.
 resources="$out/Contents/Resources"
 "$(dirname "$0")/ledge-icon.sh" "$resources"
