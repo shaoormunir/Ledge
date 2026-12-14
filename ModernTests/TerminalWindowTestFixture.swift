@@ -1,3 +1,4 @@
+// Modified for iTerm2 Dropdown on 2026-12-14.
 //
 //  TerminalWindowTestFixture.swift
 //  ModernTests
@@ -47,6 +48,7 @@ final class TerminalWindowTestFixture {
     /// the window's instead, and may be empty, as when a window is made for a
     /// revived session.
     init(windowType: iTermWindowType = .WINDOW_TYPE_NORMAL,
+         hotkeyWindowType: iTermHotkeyWindowType = .none,
          engageLayoutEngine: Bool = LayoutEngineTestSupport.engageInEveryFixtureWindow,
          profile customProfile: [AnyHashable: Any]? = nil,
          windowProfile: [AnyHashable: Any]? = nil) {
@@ -57,6 +59,7 @@ final class TerminalWindowTestFixture {
                                             savedWindowType: windowType,
                                             percentage: iTermPercentage(width: 0, height: 0),
                                             screen: -1,
+                                            hotkeyWindowType: hotkeyWindowType,
                                             profile: windowProfile ?? profile) else {
             it_fatalError("Could not create a terminal window")
         }

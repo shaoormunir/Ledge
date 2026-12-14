@@ -25,6 +25,8 @@ Use a Mac with full Xcode, its Metal toolchain and the dependencies described in
 ```bash
 git clone --branch dropdown --recurse-submodules https://github.com/shaoormunir/iTerm2-Dropdown.git
 cd iTerm2-Dropdown
+# If xcode-select points to CommandLineTools, choose Xcode for this shell.
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 make doctor
 xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 tools/test-dropdown.sh
@@ -32,11 +34,13 @@ export BUILD_DIR="$PWD/tmp/products"
 if ! xcodebuild -version | diff -q last-xcode-version -; then
     make USE_BUNDLED_SYMBOLS=1 paranoid-deps || exit 1
 fi
+package_dir=$(mktemp -d)
 tools/build.sh Development &&
-    tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$PWD/tmp"
+    tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$package_dir" &&
+    open -R "$package_dir/iTerm2 Dropdown.app"
 ```
 
-The result is **`tmp/iTerm2 Dropdown.app`**. The packager refuses to overwrite an existing copy. Keep the original iTerm2 installed. Launch the packaged app after the optional setup below. The intermediate `iTerm2.app` still has the upstream identifier.
+Finder reveals **iTerm2 Dropdown.app**. Move it to Applications before launching. Packaging uses a temporary directory because cloud-synced folders can add Finder metadata that breaks signing. The packager refuses to overwrite an existing copy. Keep the original iTerm2 installed. Launch the packaged app after the optional setup below. The intermediate `iTerm2.app` still has the upstream identifier.
 
 [GitHub Actions](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) also builds on Apple silicon. A successful build of the feature code produces the `Dropdown-arm64` artifact, retained for seven days. Check the commit before downloading. Extract the artifact and the app archive inside it. The app is ad-hoc signed for development and has no Developer ID signature or Apple notarization. If macOS blocks the download, build from reviewed source locally.
 
@@ -91,7 +95,10 @@ defaults delete iTerm2-Dropdown DropdownDisplaySizes
 
 ## Testing and limitations
 
+On December 14, 2026, the development app built locally on Apple silicon with Xcode 27.2. The standalone checks and eight native window tests passed. They verify window styles, the corner mask and keyboard focus. Animation smoothness and blur still need a visual check on the target display.
+
 - `tools/test-dropdown.sh` runs Objective-C checks for layer clipping and restoration, animation curves and timing, and display sizing. It needs macOS Command Line Tools. The full app build is a separate check.
+- After building with full Xcode, run `tools/run_tests.expect ModernTests/DropdownWindowTests ModernTests/WindowStyleChangeFocusTests` for native window and focus checks. These tests create temporary windows in iTerm2's test host.
 - For a visual check, open the hotkey window on each display, confirm keyboard focus and the two lower curves, click away, then reopen. Resize the window and compare a regular window and a side hotkey. Check blur and full-screen transitions on your own macOS version.
 - AppKit still reserves space for the menu bar. The fork suppresses the decorative outline on this window to avoid a second rounded stroke. When a slide would cross another display, iTerm2 may fade the window in place.
 - The packaged build uses `org.shaoormunir.iterm2.dropdown`, the `iTerm2-Dropdown` defaults suite and separate session socket names. It still uses your normal shell and dotfiles. It does not register iTerm2's document or URL handlers.

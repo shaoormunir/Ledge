@@ -7,7 +7,8 @@ out=${2:?Supply the destination directory}/iTerm2\ Dropdown.app
     echo "Expected an iTerm2 development build and an unused destination." >&2
     exit 1
 }
-ditto "$src" "$out"
+# Finder metadata and resource forks on a local build break strict signing.
+ditto --norsrc "$src" "$out"
 plist="$out/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string org.shaoormunir.iterm2.dropdown "$plist"
 plutil -replace CFBundleName -string "iTerm2 Dropdown" "$plist"
@@ -17,5 +18,7 @@ plutil -replace SUEnableAutomaticChecks -bool NO "$plist"
 for key in CFBundleURLTypes CFBundleDocumentTypes; do
     plutil -remove "$key" "$plist" || true
 done
+# Some synced folders add FinderInfo back to nested bundles during copying.
+xattr -rd com.apple.FinderInfo "$out" 2>/dev/null || true
 codesign --force --deep --sign - --timestamp=none "$out"
 codesign --verify --deep --strict "$out"

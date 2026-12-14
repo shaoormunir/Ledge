@@ -96,3 +96,41 @@ final class WindowStyleChangeFocusTests: XCTestCase {
         change(to: .WINDOW_TYPE_NORMAL)
     }
 }
+
+// iTerm2 Dropdown, 2026-12-14. Exercise real NSWindow creation without a shell.
+final class DropdownWindowTests: XCTestCase {
+    func testFloatingTopWindowHasAFlatTopAndCanReceiveKeys() throws {
+        let fixture = TerminalWindowTestFixture(windowType: .WINDOW_TYPE_TOP_PERCENTAGE,
+                                                hotkeyWindowType: .floatingPanel)
+        defer { fixture.close() }
+        let window = fixture.window
+        XCTAssertTrue(window.canBecomeKey)
+        XCTAssertTrue(window.styleMask.contains(.nonactivatingPanel))
+        XCTAssertFalse(window.styleMask.contains(.titled))
+        XCTAssertFalse(window.isOpaque)
+        let view = try XCTUnwrap(window.contentView)
+        let layer = try XCTUnwrap(view.layer)
+        XCTAssertTrue(layer.masksToBounds)
+        XCTAssertEqual(layer.cornerRadius, 12)
+        XCTAssertEqual(layer.maskedCorners, view.isFlipped
+                       ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+                       : [.layerMinXMinYCorner, .layerMaxXMinYCorner])
+        fixture.terminal.change(to: .WINDOW_TYPE_LEFT_CELLS)
+        XCTAssertTrue(fixture.window.styleMask.contains(.titled))
+        XCTAssertNotEqual(fixture.window.contentView?.layer?.cornerRadius, 12)
+    }
+
+    func testNoHotkeyKeepsTheUpstreamFrame() {
+        let fixture = TerminalWindowTestFixture(windowType: .WINDOW_TYPE_TOP_CELLS)
+        defer { fixture.close() }
+        XCTAssertTrue(fixture.window.styleMask.contains(.titled))
+    }
+
+    func testCellBasedHotkeyUsesTheSameBottomCorners() {
+        let fixture = TerminalWindowTestFixture(windowType: .WINDOW_TYPE_TOP_CELLS,
+                                                hotkeyWindowType: .regular)
+        defer { fixture.close() }
+        XCTAssertFalse(fixture.window.styleMask.contains(.titled))
+        XCTAssertEqual(fixture.window.contentView?.layer?.cornerRadius, 12)
+    }
+}

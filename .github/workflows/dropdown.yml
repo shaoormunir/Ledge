@@ -6,6 +6,7 @@ on:
     paths:
       - 'sources/**'
       - 'plists/**'
+      - 'Makefile'
       - 'tools/*dropdown*'
       - 'tests/*dropdown*'
       - '.github/workflows/dropdown.yml'
@@ -19,7 +20,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       BUILD_DIR: ${{ github.workspace }}/tmp/products
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
           persist-credentials: false
@@ -43,8 +44,9 @@ jobs:
           tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
           ditto -c -k --keepParent "iTerm2 Dropdown.app" Dropdown-arm64.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Dropdown-arm64
           path: ${{ runner.temp }}/Dropdown-arm64.zip
+          if-no-files-found: error
           retention-days: 7
