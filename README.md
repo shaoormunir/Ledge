@@ -1,10 +1,12 @@
-# iTerm2 Dropdown
+<img src="images/AppIcon/Ledge.png" width="112" alt="Ledge app icon">
 
-A top-edge hotkey terminal for macOS. Press a shortcut and the terminal slides down from the top of the display. The top corners are square, the bottom corners are rounded, and the window can hide when you click away.
+# Ledge
+
+Ledge is an independent build of iTerm2 for macOS with a top-edge hotkey terminal. Press a shortcut and the terminal slides down from the top of the display. The top corners are square, the bottom corners are rounded, and the window can hide when you click away.
 
 [Builds](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) · [Changes from iTerm2](https://github.com/shaoormunir/iTerm2-Dropdown/compare/cd0e2058186d69b6610a6d1ff12df170f5c90bd0...dropdown) · [Upstream project](https://github.com/gnachman/iTerm2) · [License](LICENSE)
 
-**Unofficial development fork** based on [iTerm2 v3.7.10](https://github.com/gnachman/iTerm2/tree/v3.7.10). The `dropdown` branch contains the changes. The official iTerm2 downloads and the upstream `master` branch do not include them.
+**Unofficial fork** based on [iTerm2 v3.7.10](https://github.com/gnachman/iTerm2/tree/v3.7.10). The `dropdown` branch contains the changes. The official iTerm2 downloads and the upstream `master` branch do not include them.
 
 ## What changes
 
@@ -35,14 +37,18 @@ if ! xcodebuild -version | diff -q last-xcode-version -; then
     make USE_BUNDLED_SYMBOLS=1 paranoid-deps || exit 1
 fi
 package_dir=$(mktemp -d)
-tools/build.sh Development &&
-    tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$package_dir" &&
-    open -R "$package_dir/iTerm2 Dropdown.app"
+tools/build-ledge.sh &&
+    tools/package-dropdown.sh "$BUILD_DIR/Deployment/iTerm2.app" "$package_dir" &&
+    open -R "$package_dir/Ledge.app"
 ```
 
-Finder reveals **iTerm2 Dropdown.app**. Move it to Applications before launching. Packaging uses a temporary directory because cloud-synced folders can add Finder metadata that breaks signing. The packager refuses to overwrite an existing copy. Keep the original iTerm2 installed. Launch the packaged app after the optional setup below. The intermediate `iTerm2.app` still has the upstream identifier.
+Finder reveals **Ledge.app**. Move it to Applications before launching. Packaging uses a temporary directory because cloud-synced folders can add Finder metadata that breaks signing. The packager refuses to overwrite an existing copy. Keep the original iTerm2 installed. Launch the packaged app after the optional setup below. The intermediate `iTerm2.app` still has the upstream identifier.
 
-[GitHub Actions](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) also builds on Apple silicon. A successful build of the feature code produces the `Dropdown-arm64` artifact, retained for seven days. Check the commit before downloading. Extract the artifact and the app archive inside it. The app is ad-hoc signed for development and has no Developer ID signature or Apple notarization. If macOS blocks the download, build from reviewed source locally.
+[GitHub Actions](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) also builds on Apple silicon. A successful build of the feature code produces the `Ledge-arm64` artifact, retained for seven days. Check the commit before downloading. Extract the artifact and the app archive inside it. The native Deployment build is optimized and ad-hoc signed for local use and has no Developer ID signature or Apple notarization. If macOS blocks the download, build from reviewed source locally.
+
+### Upgrading from iTerm2 Dropdown
+
+Quit the previous custom build before opening Ledge. Both use the same preferences suite and hotkey. Existing users can skip the profile setup. To match a previous iTerm2 configuration, compare **Profiles → Terminal** for the terminal type and scrollback, and **Profiles → Terminal → Notifications** for bell behavior. The official iTerm2 installation stays separate.
 
 ## Set up the shortcut
 
@@ -55,9 +61,9 @@ swift tools/prepare-profiles.swift
 swift tools/prepare-profiles.swift --apply
 ```
 
-The [setup script](tools/prepare-profiles.swift) starts from the bundled profile. It copies selected appearance settings from your local default iTerm2 profile when available. It creates **Regular** and **Dropdown** with matching colors and fonts, hides shell mark indicators, and enables shell integration. It leaves the original preferences alone and stops if the fork already has settings. No profile data is sent to GitHub.
+The [setup script](tools/prepare-profiles.swift) starts from the bundled profile. It copies selected colors, fonts, blur, terminal type, scrollback and bell settings from the local default profile. It also uses the margins from the first top hotkey profile, if available. It creates **Regular** and **Dropdown** with matching colors and fonts, hides shell mark indicators, and enables shell integration. It leaves the original preferences alone and stops if the fork already has settings. No profile data is sent to GitHub.
 
-Open **iTerm2 Dropdown** and press **Control + Option + grave accent** (the key above Tab on a US keyboard). Click another app to hide it. This shortcut lets you keep using Command + grave accent in the official app. To use Command + grave accent here, release it in the other app first, then change the shortcut under **Settings → Profiles → Keys → Configure Hotkey Window**.
+Open **Ledge** and press **Control + Option + grave accent** (the key above Tab on a US keyboard). Click another app to hide it. This shortcut lets you keep using Command + grave accent in the official app. To use Command + grave accent here, release it in the other app first, then change the shortcut under **Settings → Profiles → Keys → Configure Hotkey Window**.
 
 ### Option B · Configure an existing profile
 
@@ -95,12 +101,12 @@ defaults delete iTerm2-Dropdown DropdownDisplaySizes
 
 ## Testing and limitations
 
-On December 14, 2026, the development app built locally on Apple silicon with Xcode 27.2. The standalone checks and nine native window tests passed. They verify top alignment, interrupted slides, window styles, the corner mask and keyboard focus. Animation smoothness and blur still need a visual check on the target display.
+On December 14, 2026, the optimized Deployment app built locally on Apple silicon with Xcode 27.2. The standalone checks and nine native window tests passed. They verify top alignment, interrupted slides, window styles, the corner mask and keyboard focus. Animation smoothness and blur still need a visual check on the target display.
 
 - `tools/test-dropdown.sh` runs Objective-C checks for layer clipping and restoration, animation curves and timing, and display sizing. It needs macOS Command Line Tools. The tests also cover top alignment and slide direction.
 - After building with full Xcode, run `tools/run_tests.expect ModernTests/DropdownSlideTests ModernTests/DropdownWindowTests ModernTests/WindowStyleChangeFocusTests` for native window and focus checks. These tests create temporary windows in iTerm2's test host.
 - For a visual check, open the hotkey window on each display, confirm keyboard focus and the two lower curves, click away, then reopen. Resize the window and compare a regular window and a side hotkey. Check blur and full-screen transitions on your own macOS version.
-- Disable **Floating window** to leave the menu bar exposed. System background blur and the window shadow pause during the slide and return when it opens. The decorative outline stays off to avoid a second rounded stroke. macOS **Reduce Motion** skips the slide.
+- Disable **Floating window** to leave the menu bar exposed. The slide keeps the profile blur, window shadow and text opacity constant. The decorative outline stays off to avoid a second rounded stroke. macOS **Reduce Motion** skips the slide.
 - The packaged build uses `org.shaoormunir.iterm2.dropdown`, the `iTerm2-Dropdown` defaults suite and separate session socket names. It still uses your normal shell and dotfiles. It does not register iTerm2's document or URL handlers.
 - Scheduled upstream update checks are skipped in the packaged app. For updates, review new commits, update the submodules and rebuild. To switch back, quit the fork and open your original app. Removing the separate app leaves its preferences available for a later build.
 
@@ -108,4 +114,4 @@ On December 14, 2026, the development app built locally on Apple silicon with Xc
 
 George Nachman and the [iTerm2 contributors](https://github.com/gnachman/iTerm2/graphs/contributors) maintain iTerm2. This fork is independent. See the [original README](README.upstream.md), [upstream documentation](https://iterm2.com/documentation.html), [license](LICENSE) and [additional notices](README.license). The inherited sponsorship links support the upstream project.
 
-For maintenance, start with [window selection](sources/TerminalView/PseudoTerminal+WindowStyle.m), [corner and size helpers](sources/TerminalView/iTermDropdown.h), [animation](sources/Hotkey/iTermProfileHotKey.m) and [packaging](tools/package-dropdown.sh). Keep generated libraries, user preferences and local build products out of commits. Report fork-specific issues here and include your macOS version, display layout and steps to reproduce. Remove private terminal text from screenshots and logs.
+For maintenance, start with [window selection](sources/TerminalView/PseudoTerminal+WindowStyle.m), [corner and size helpers](sources/TerminalView/iTermDropdown.h), [animation](sources/Hotkey/iTermProfileHotKey.m) and [packaging](tools/package-dropdown.sh). The [icon build](tools/ledge-icon.sh) applies a [graphite and champagne palette](images/AppIcon/Ledge.json) to a temporary copy of the original iTerm2 release icon. Claude Code generated the palette. The source artwork and its original credits stay intact. Keep generated libraries, user preferences and local build products out of commits. Report fork-specific issues here and include your macOS version, display layout and steps to reproduce. Remove private terminal text from screenshots and logs.

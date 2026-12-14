@@ -14,3 +14,7 @@ Improvements
 - The dropdown slows as it opens and closes
   faster. You can set the two durations and
   choose a window size for each display.
+- The separate app is now called Ledge. It
+  keeps your existing profiles and hotkey.
+- Blur stays on during the slide so the
+  background stays consistent as it settles.

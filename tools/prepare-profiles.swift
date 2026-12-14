@@ -1,4 +1,4 @@
-// Optional, one-time setup for the packaged iTerm2 Dropdown build.
+// Optional, one-time setup for the packaged Ledge build.
 // Run from the repository root. Use --apply only before the app's first launch.
 import Foundation
 
@@ -26,7 +26,7 @@ guard var regular = try PropertyListSerialization.propertyList(from: Data(conten
     stop("Could not read the built-in profile.")
 }
 
-// Start with the checked-in template. Only copy visual settings from the default
+// Start with the checked-in template. Copy appearance and terminal behavior from the default
 // profile. Commands, paths, key bindings, triggers and environment stay local.
 let original = defaults.persistentDomain(forName: "com.googlecode.iterm2") ?? [:]
 let profiles = original[profilesKey] as? [Profile] ?? []
@@ -35,7 +35,10 @@ let appearance: Set<String> = [
     "Normal Font", "Non Ascii Font", "Use Non-ASCII Font", "ASCII Ligatures",
     "Horizontal Spacing", "Vertical Spacing", "Use Separate Colors for Light and Dark Mode",
     "Transparency", "Blur", "Blur Radius", "Only The Default BG Color Uses Transparency",
-    "Minimum Contrast", "Use Bright Bold", "Cursor Type", "Blinking Cursor"
+    "Minimum Contrast", "Use Bright Bold", "Cursor Type", "Blinking Cursor",
+    "Terminal Type", "Scrollback Lines", "Silence Bell", "Visual Bell", "Flashing Bell",
+    "Reduce Flicker", "Left Margin", "Right Margin", "Top Margin", "Bottom Margin",
+    "Show Rich Tab Content", "ASCII Anti Aliased", "Non-ASCII Anti Aliased"
 ]
 for (key, value) in source ?? [:] {
     if appearance.contains(key) || (key.contains("Color") && value is [String: Any] &&
@@ -46,6 +49,7 @@ for (key, value) in source ?? [:] {
 let guid = UUID().uuidString
 regular["Guid"] = guid
 regular["Name"] = "Regular"
+regular["Columns"] = source?["Columns"] as? Int ?? 100
 regular["Show Mark Indicators"] = false
 regular["Load Shell Integration Automatically"] = true
 var dropdown = regular
@@ -59,6 +63,13 @@ let shortcut: Profile = [
     "HotKey Window Floats": true, "HotKey Window Reopens On Activation": false
 ]
 dropdown.merge(shortcut) { _, new in new }
+if let top = profiles.first(where: {
+    ($0["Has Hotkey"] as? Bool) == true && [2, 9].contains($0["Window Type"] as? Int ?? -1)
+}) {
+    for key in ["Left Margin", "Right Margin", "Top Margin", "Bottom Margin"] {
+        if let value = top[key] as? Int { dropdown[key] = value }
+    }
+}
 let plan: Profile = [
     defaultKey: guid, profilesKey: [regular, dropdown],
     "TerminalMargin": 12, "TerminalVMargin": 8, "HotkeyTermAnimationDuration": 0.30

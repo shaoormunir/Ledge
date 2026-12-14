@@ -1,18 +1,28 @@
 #!/bin/bash
-# Package a separate, ad-hoc signed development copy for the current Mac.
+# Package a separate, ad-hoc signed optimized copy for the current Mac.
 set -euo pipefail
-src=${1:?Supply the built Development/iTerm2.app}
-out=${2:?Supply the destination directory}/iTerm2\ Dropdown.app
+src=${1:?Supply the built Deployment/iTerm2.app}
+out=${2:?Supply the destination directory}/Ledge.app
 [[ -x "$src/Contents/MacOS/iTerm2" && ! -e "$out" ]] || {
-    echo "Expected an iTerm2 development build and an unused destination." >&2
+    echo "Expected an iTerm2 Deployment build and an unused destination." >&2
     exit 1
 }
 # Finder metadata and resource forks on a local build break strict signing.
 ditto --norsrc "$src" "$out"
 plist="$out/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string org.shaoormunir.iterm2.dropdown "$plist"
-plutil -replace CFBundleName -string "iTerm2 Dropdown" "$plist"
-plutil -replace CFBundleDisplayName -string "iTerm2 Dropdown" "$plist"
+plutil -replace CFBundleName -string "Ledge" "$plist"
+plutil -replace CFBundleDisplayName -string "Ledge" "$plist"
+# Compile the layered macOS icon alongside the existing menu assets.
+resources="$out/Contents/Resources"
+"$(dirname "$0")/ledge-icon.sh" "$resources"
+plutil -replace CFBundleIconFile -string Ledge "$plist"
+plutil -replace CFBundleIconName -string Ledge "$plist"
+for strings in "$resources"/*.lproj/InfoPlist.strings; do
+    [[ -f "$strings" ]] || continue
+    plutil -replace CFBundleName -string Ledge "$strings"
+    plutil -replace CFBundleDisplayName -string Ledge "$strings"
+done
 plutil -replace SUEnableAutomaticChecks -bool NO "$plist"
 # Leave URL handlers and document associations to the installed release.
 for key in CFBundleURLTypes CFBundleDocumentTypes; do

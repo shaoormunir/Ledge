@@ -183,10 +183,15 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
 @end
 
 @interface DropdownSlideController : NSWindowController
+@property(nonatomic) NSInteger blurChecks;
+@property(nonatomic) NSInteger blurDisables;
 @end
 
 @implementation DropdownSlideController
-- (id)ptyWindow { return nil; }
+- (id)currentTab { return self; }
+- (id)ptyWindow { return self; }
+- (void)recheckBlur { self.blurChecks++; }
+- (void)disableBlur { self.blurDisables++; }
 @end
 
 @interface DropdownSlideHotKey : iTermProfileHotKey
@@ -223,9 +228,14 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
                                                            modifierActivation:0
                                                                       profile:@{ @"Guid": NSUUID.UUID.UUIDString }];
     key.testController = [[DropdownSlideController alloc] initWithWindow:window];
+    window.hasShadow = YES;
     key.opened = [self expectationWithDescription:@"Opening finished"];
     [key slideDropdownOpening:YES causedByKeypress:NO];
+    XCTAssertTrue(window.hasShadow);
+    XCTAssertEqual(key.testController.blurChecks, 1);
+    XCTAssertEqual(key.testController.blurDisables, 0);
     [self waitForExpectationsWithTimeout:2 handler:nil];
+    XCTAssertEqual(key.testController.blurChecks, 1);
     XCTAssertTrue(NSEqualRects(frame, window.frame));
     XCTAssertEqual(window.alphaValue, 1);
     XCTAssertNil([window.contentView.layer animationForKey:iTermDropdownSlideKey]);
@@ -234,6 +244,7 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
     [self waitForExpectationsWithTimeout:2 handler:nil];
     XCTAssertTrue(NSEqualRects(frame, window.frame));
     XCTAssertEqual(window.alphaValue, 0);
+    XCTAssertEqual(key.testController.blurDisables, 0);
     XCTAssertNil([window.contentView.layer animationForKey:iTermDropdownSlideKey]);
     if (!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
         key.opened = nil;

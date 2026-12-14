@@ -1,4 +1,4 @@
-name: Dropdown for Apple silicon
+name: Ledge for Apple silicon
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,8 @@ on:
     paths:
       - 'sources/**'
       - 'plists/**'
+      - 'images/AppIcon/**'
+      - 'tools/*ledge*'
       - 'Makefile'
       - 'tools/*dropdown*'
       - 'tests/*dropdown*'
@@ -15,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
       BUILD_DIR: ${{ github.workspace }}/tmp/products
@@ -32,21 +34,22 @@ jobs:
           command -v envsubst || brew install gettext
       - name: Test dropdown policies
         run: tools/test-dropdown.sh
-      - name: Build development app
+      - name: Build optimized app
         run: |
-          tools/build.sh Development || {
+          mkdir -p tmp
+          tools/build-ledge.sh > tmp/build.log 2>&1 || {
             grep -m 30 -Ei 'error:|failed|not found|no such file|missing' tmp/build.log || true
             tail -50 tmp/build.log
             exit 1
           }
       - name: Package isolated local build
         run: |
-          tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$RUNNER_TEMP"
+          tools/package-dropdown.sh "$BUILD_DIR/Deployment/iTerm2.app" "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          ditto -c -k --keepParent "iTerm2 Dropdown.app" Dropdown-arm64.zip
+          ditto -c -k --keepParent "Ledge.app" Ledge-arm64.zip
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: Dropdown-arm64
-          path: ${{ runner.temp }}/Dropdown-arm64.zip
+          name: Ledge-arm64
+          path: ${{ runner.temp }}/Ledge-arm64.zip
           if-no-files-found: error
           retention-days: 7

@@ -8464,9 +8464,6 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 - (void)enableBlur:(double)radius
 {
     id window = [self window];
-    if ([self.window.contentView.layer animationForKey:iTermDropdownSlideKey]) {
-        return;  // The system blur covers the entire window, even its empty part.
-    }
     if (nil != window &&
         [window respondsToSelector:@selector(enableBlur:)]) {
         [window enableBlur:radius];

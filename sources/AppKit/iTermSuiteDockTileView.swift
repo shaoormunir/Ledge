@@ -1,3 +1,4 @@
+// Modified for Ledge, 2026-12-14.
 import Cocoa
 
 // When the app is launched with a -suite argument (used to run a second,
@@ -14,7 +15,9 @@ class iTermSuiteDockTileView: NSView {
     // launched with -suite. A no-op otherwise. Safe to call once at launch.
     @objc(configureDockTileIfNeeded)
     static func configureDockTileIfNeeded() {
-        guard iTermAdvancedSettingsModel.showSuiteNameInDockIcon() else {
+        // Ledge has its own icon. Leave the development overlay for other suites.
+        guard Bundle.main.bundleIdentifier != "org.shaoormunir.iterm2.dropdown",
+              iTermAdvancedSettingsModel.showSuiteNameInDockIcon() else {
             return
         }
         guard let suiteName = iTermUserDefaults.customSuiteName(), !suiteName.isEmpty else {

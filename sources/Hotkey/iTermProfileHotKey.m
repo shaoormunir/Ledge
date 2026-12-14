@@ -67,7 +67,6 @@ static NSString *const kArrangement = @"Arrangement";
     iTermHotkeyRollOutStage _rollOutStage;
     void (^_cancelAnimation)(void);
     NSUInteger _dropdownGeneration;
-    BOOL _dropdownHadShadow;
 
     // macOS 26+: set while we're waiting for iTerm2 to resign active before
     // ordering out the hotkey window. See -deferOrderOutUntilResignActive.
@@ -526,7 +525,6 @@ static NSString *const kArrangement = @"Arrangement";
 - (void)finishDropdownSlideInWindow:(NSWindow *)window {
     ++_dropdownGeneration;
     [window.contentView.layer removeAnimationForKey:iTermDropdownSlideKey];
-    window.hasShadow = _dropdownHadShadow;
 }
 
 - (void)slideDropdownOpening:(BOOL)opening causedByKeypress:(BOOL)causedByKeypress {
@@ -534,6 +532,7 @@ static NSString *const kArrangement = @"Arrangement";
     CALayer *layer = window.contentView.layer;
     if (opening) {
         [self updateWindowLevel];
+        [self.windowController.currentTab recheckBlur];
         [window.contentView layoutSubtreeIfNeeded];
         [window displayIfNeeded];
     }
@@ -541,9 +540,6 @@ static NSString *const kArrangement = @"Arrangement";
     id value = [[iTermUserDefaults userDefaults] objectForKey:key];
     const NSTimeInterval duration = iTermDropdownDuration(value, [iTermAdvancedSettingsModel hotkeyTermAnimationDuration], opening);
     const NSUInteger generation = ++_dropdownGeneration;
-    if (![layer animationForKey:iTermDropdownSlideKey]) {
-        _dropdownHadShadow = window.hasShadow;
-    }
     if (!opening) {
         _rollingIn = NO;
     }
@@ -569,8 +565,8 @@ static NSString *const kArrangement = @"Arrangement";
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     [CATransaction setCompletionBlock:finish];
-    window.hasShadow = NO;
-    [self.windowController.ptyWindow disableBlur];
+    // Keep the window's backdrop, shadow and profile opacity constant.
+    // Switching off the blur here made the final frame change brightness.
     [layer addAnimation:iTermDropdownSlide(layer, opening, duration) forKey:iTermDropdownSlideKey];
     window.alphaValue = 1;
     [CATransaction commit];
@@ -832,6 +828,9 @@ static NSString *const kArrangement = @"Arrangement";
         }
     } else {
         [self moveToPreferredScreen];
+        if (iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+            [self.windowController.currentTab recheckBlur];
+        }
         self.windowController.window.alphaValue = 1;
         [self rollInFinished];
     }
@@ -978,7 +977,6 @@ static NSString *const kArrangement = @"Arrangement";
         if (_rollOutStage == iTermHotkeyRollOutStageAnimating) {
             if ([self.windowController.window.contentView.layer animationForKey:iTermDropdownSlideKey]) {
                 [self finishDropdownSlideInWindow:self.windowController.window];
-                [self.windowController.currentTab recheckBlur];
             } else if (_cancelAnimation) {
                 _cancelAnimation();
                 _cancelAnimation = nil;
@@ -1177,7 +1175,9 @@ static NSString *const kArrangement = @"Arrangement";
         [[iTermApplication sharedApplication] it_makeWindowKey:self.windowController.window];
     }
     [self.windowController.window makeFirstResponder:self.windowController.currentSession.mainResponder];
-    [[self.windowController currentTab] recheckBlur];
+    if (!iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+        [[self.windowController currentTab] recheckBlur];
+    }
     self.windowController.window.collectionBehavior = self.windowController.desiredWindowCollectionBehavior;
     [[iTermPresentationController sharedInstance] update];
 }
