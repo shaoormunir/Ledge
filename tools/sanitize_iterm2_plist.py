@@ -41,6 +41,7 @@ strings as they appear in the plist; the source constant is noted for
 traceability.
 
 TOP-LEVEL keys
+  DropdownDisplaySizes ................... display names used as dictionary keys
   New Bookmarks / Default Bookmark ....... array/dict of profiles (recursed)
   GlobalKeyMap / GlobalTouchBarMap ....... key bindings; action "Text" param
   Actions ................................ named actions; "parameter"
@@ -211,6 +212,7 @@ def is_profile_boolean_parameter(value):
 # anywhere in the tree (values only; dict keys are never matched), so nested
 # and embedded structures are covered automatically by the recursive walk.
 CONTENT_KEYS = {
+    "DropdownDisplaySizes": REMOVE,  # Dropdown fork, 2026-12-14
     # commands / coprocesses
     "Command": REDACT_V,
     "command": REDACT_V,

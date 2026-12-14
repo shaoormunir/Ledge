@@ -1,1 +1,12 @@
 Version TBD (unreleased; built off master)
+
+iTerm2 Dropdown fork, 2026-12-14
+
+Improvements
+
+- Top hotkey windows now meet the menu bar
+  with square upper corners. The lower corners
+  stay rounded.
+- The dropdown slows as it opens and closes
+  faster. You can set the two durations and
+  choose a window size for each display.

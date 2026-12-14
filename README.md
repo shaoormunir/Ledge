@@ -1,206 +1,104 @@
-<div align="center">
+# iTerm2 Dropdown
 
-# iTerm2
+A top-edge hotkey terminal for macOS. Press a shortcut and the terminal slides down from the menu bar. The top corners are square, the bottom corners are rounded, and the window can hide when you click away.
 
-### macOS Terminal Replacement
+[Builds](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) · [Changes from iTerm2](https://github.com/shaoormunir/iTerm2-Dropdown/compare/cd0e2058186d69b6610a6d1ff12df170f5c90bd0...dropdown) · [Upstream project](https://github.com/gnachman/iTerm2) · [License](LICENSE)
 
-![Version](https://img.shields.io/badge/version-3.6-blue.svg)
-![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)
+**Unofficial development fork** based on [iTerm2 v3.7.10](https://github.com/gnachman/iTerm2/tree/v3.7.10). The `dropdown` branch contains the changes. The official iTerm2 downloads and the upstream `master` branch do not include them.
 
-**[Website](https://iterm2.com)** • **[Downloads](https://iterm2.com/downloads.html)** • **[Documentation](https://iterm2.com/documentation.html)** • **[Features](https://iterm2.com/features.html)**
+## What changes
 
-</div>
+| Feature | Behavior |
+| --- | --- |
+| Window shape | Top-edge hotkey windows use a borderless frame with a 12-point radius on the two lower corners. The top meets the usable screen edge below the menu bar. |
+| Motion | The window slows down as it opens. Closing takes 70% of the opening baseline. You can set the two durations independently. |
+| Multiple displays | Use the profile size everywhere or give individual displays their own width and height. The terminal stays horizontally centered. |
+| Appearance | The fork uses iTerm2's profile colors, fonts, transparency and blur. There is no forced color scheme. |
+| Other windows | Regular windows, ordinary top-aligned windows and hotkeys on other edges keep the upstream frame and animation behavior. |
 
----
+The optional setup uses 180 columns and 60% height. This keeps the prompt closer to the middle of a super ultrawide display. iTerm2 limits the column-based width to the available space on smaller screens.
 
-## About
+## Build a separate copy
 
-iTerm2 is a powerful terminal emulator for macOS that brings the terminal into the modern age with features you never knew you always wanted.
-
-### Key Features
-
-- **tmux Integration** - Native iTerm2 windows/tabs replace tmux's text-based interface. Run tmux -CC and tmux windows become real macOS windows. Sessions persist through crashes, SSH disconnects, and even app upgrades. Collaborate by having two people attach to the same session.
-- **Shell Integration** - Deep shell awareness that tracks commands, directories, hostnames, and usernames. Enables click-to-download files via SCP, drag-and-drop uploads, command history per host, recent directories by "frecency," and marks at each prompt.
-- **AI Chat** - Built-in LLM chat window that can optionally interact with terminal contents. Link sessions to get context-aware help, run commands on your behalf, or explain output with annotations.
-- **Inline Images** - Display images (including animated GIFs) directly in the terminal. Use imgcat to view photos, charts, or visual output without leaving your workflow.
-- **Automatic Profile Switching** - Terminal appearance changes automatically based on hostname, username, directory, or running command. SSH to production? Background turns red. Different environments get different visual contexts.
-- **Dedicated Hotkey Windows** - System-wide hotkey summons a terminal that slides down from the top of the screen (or any edge), even over fullscreen apps. Pin it or let it auto-hide.
-- **Session Restoration** - Sessions run in long-lived server processes. If iTerm2 crashes or upgrades, your shells keep running. When iTerm2 restarts, it reconnects to your sessions exactly where you left off.
-- **Built-in Web Browser** - Browser profiles integrate web browsing into iTerm2's window/tab/pane hierarchy. Copy mode, triggers, AI chat, and other terminal features work in browser sessions.
-- **Configurable Status Bar** - Per-session status bar showing git branch, CPU/memory graphs, current directory, hostname, custom interpolated strings, or Python API components.
-- **Triggers** - Regex patterns that fire actions when matched: highlight text, run commands, send notifications, open password manager, set marks, or invoke Python scripts.
-- **Smart Selection** - Quad-click selects semantic objects (URLs, file paths, email addresses, quoted strings). Right-click for context actions. Cmd-click to open.
-- **Copy Mode** - Vim-like keyboard selection. Navigate and select text without touching the mouse. Works with marks to jump between command prompts.
-- **Instant Replay** - Scrub backward through terminal history to see exactly what was on screen at any moment, with timestamps. Perfect for catching fleeting errors.
-- **Python Scripting API** - Full automation and customization via Python. Create custom status bar components, triggers, menu items, or entirely new features.
-- **Open Quickly** - Cmd-Shift-O opens a search across all sessions by tab title, command, hostname, directory, or badge. Navigate large session collections instantly.
-
----
-
-## Installation
-
-### Download
-
-Get the latest version from [iterm2.com/downloads](https://iterm2.com/downloads.html)
-
-For the bleeding edge without building, try the [nightly build](https://iterm2.com/nightly/latest).
-
-### Build from Source
-
-> **Note:** Development builds may be less stable than official releases.
-
-#### Prerequisites
-
-- No manual prerequisites. `make setup` will install [Homebrew](https://brew.sh/), Xcode,
-  Rust, and all other dependencies, prompting for confirmation before each privileged step.
-
-#### Clone
+Use a Mac with full Xcode, its Metal toolchain and the dependencies described in the [upstream build instructions](README.upstream.md#build-from-source). The [pinned Xcode build](last-xcode-version) matches the bundled libraries. If you use a different version, rebuild the dependencies as shown below. The command below reuses the checked-in SF Symbols source so you can build without installing the SF Symbols app. Review the upstream `make setup` target before using it, since it can install software and change the selected Xcode.
 
 ```bash
-git clone https://github.com/gnachman/iTerm2.git
+git clone --branch dropdown --recurse-submodules https://github.com/shaoormunir/iTerm2-Dropdown.git
+cd iTerm2-Dropdown
+make doctor
+xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+tools/test-dropdown.sh
+export BUILD_DIR="$PWD/tmp/products"
+if ! xcodebuild -version | diff -q last-xcode-version -; then
+    make USE_BUNDLED_SYMBOLS=1 paranoid-deps || exit 1
+fi
+tools/build.sh Development &&
+    tools/package-dropdown.sh "$BUILD_DIR/Development/iTerm2.app" "$PWD/tmp"
 ```
 
-#### Setup (first time)
+The result is **`tmp/iTerm2 Dropdown.app`**. The packager refuses to overwrite an existing copy. Keep the original iTerm2 installed. Launch the packaged app after the optional setup below. The intermediate `iTerm2.app` still has the upstream identifier.
+
+[GitHub Actions](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) also builds on Apple silicon. A successful build of the feature code produces the `Dropdown-arm64` artifact, retained for seven days. Check the commit before downloading. Extract the artifact and the app archive inside it. The app is ad-hoc signed for development and has no Developer ID signature or Apple notarization. If macOS blocks the download, build from reviewed source locally.
+
+## Set up the shortcut
+
+### Option A · Before the first launch
+
+From the repository root, preview the two new profiles, then create them if the preview looks right.
 
 ```bash
-make setup
+swift tools/prepare-profiles.swift
+swift tools/prepare-profiles.swift --apply
 ```
 
-`make setup` is interactive and will prompt for confirmation before any privileged or
-security-sensitive operation. It performs the following steps:
+The [setup script](tools/prepare-profiles.swift) starts from the bundled profile. It copies selected appearance settings from your local default iTerm2 profile when available. It creates **Regular** and **Dropdown** with matching colors and fonts, hides shell mark indicators, and enables shell integration. It leaves the original preferences alone and stops if the fork already has settings. No profile data is sent to GitHub.
 
-- **Homebrew** -- Installs [Homebrew](https://brew.sh/) via its official install script
-  if not already present. Prompts before running the installer (which requires sudo).
-- **Xcode** -- If no Xcode is selected via `xcode-select`, installs
-  [xcodes](https://github.com/XcodesOrg/xcodes) (via Homebrew) and
-  [aria2](https://aria2.github.io/) (for faster downloads), then either selects an
-  existing `/Applications/Xcode*.app` or downloads the latest Xcode automatically.
-  Prompts before running `sudo xcode-select` and before accepting the Xcode license.
-- **Homebrew packages** -- Installs cmake, pkg-config, automake, perl, and python3 if
-  missing. If `brew link python@3` would overwrite existing symlinks, prompts for
-  confirmation before proceeding.
-- **SF Symbols** -- Installs the SF Symbols cask (a `.pkg` installer that requires
-  sudo). Prompts before attempting the install; continues without it if declined.
-- **Python packages** -- Installs pyobjc (via pip) if not already present.
-- **Submodules and toolchains** -- Initializes git submodules and downloads the Metal
-  toolchain.
+Open **iTerm2 Dropdown** and press **Control + Option + grave accent** (the key above Tab on a US keyboard). Click another app to hide it. This shortcut lets you keep using Command + grave accent in the official app. To use Command + grave accent here, release it in the other app first, then change the shortcut under **Settings → Profiles → Keys → Configure Hotkey Window**.
 
-To skip all confirmation prompts, use `make dangerous-setup` instead.
+### Option B · Configure an existing profile
 
-After setup, compile native dependencies and build:
+1. Under **Settings → Profiles**, duplicate your regular profile and name it **Dropdown**.
+2. Under **Window**, choose **Top of Screen**. Try 180 columns, 60% height and **Screen with Cursor**. Choose the same colors, transparency and blur as your regular profile.
+3. Under **Keys**, enable **A hotkey opens a dedicated window with this profile**. Choose **Configure Hotkey Window** and record a free shortcut.
+4. Enable **Animate showing and hiding** and **Floating window**. Leave **Pin hotkey window** and **Automatically reopen on app reactivation** unchecked for click-away hiding.
+
+## Tune motion and display size
+
+Quit the fork before writing settings and reopen it afterwards. Durations are seconds from 0 through 2. Without overrides, opening uses iTerm2's hotkey animation duration and closing uses 70% of that value. The optional setup uses 0.30 and 0.21 seconds.
 
 ```bash
-make paranoid-deps   # compile OpenSSL, libsixel, libgit2, Sparkle, etc. (sandboxed)
-make                 # build iTerm2
+defaults write iTerm2-Dropdown DropdownOpenDuration -float 0.24
+defaults write iTerm2-Dropdown DropdownCloseDuration -float 0.16
 ```
 
-Re-run `make paranoid-deps` whenever your active Xcode version changes -- the file `last-xcode-version` tracks which version was last used.
-
-If your Xcode version differs from the one committed in `last-xcode-version` (e.g. you're on an older machine), suppress the noise without committing your local version:
+List the exact display names, then substitute your names in the example. Each pair gives width and height as percentages of usable space, both from 10 through 100. The command replaces the full list of overrides.
 
 ```bash
-git update-index --skip-worktree last-xcode-version
+swift -e 'import AppKit; NSScreen.screens.forEach { print($0.localizedName) }'
+swift -e 'import Foundation
+let preferences = UserDefaults(suiteName: "iTerm2-Dropdown")!
+preferences.set(["Studio Display": [80, 65], "Odyssey G9": [45, 60]], forKey: "DropdownDisplaySizes")
+_ = preferences.synchronize()'
 ```
 
-To undo: `git update-index --no-skip-worktree last-xcode-version`
-
-#### Build
+Displays with identical names share an override. Unlisted displays and invalid pairs fall back to the profile. To restore the profile behavior, remove the keys you set.
 
 ```bash
-make Development
+defaults delete iTerm2-Dropdown DropdownOpenDuration
+defaults delete iTerm2-Dropdown DropdownCloseDuration
+defaults delete iTerm2-Dropdown DropdownDisplaySizes
 ```
 
-#### Run
+## Testing and limitations
 
-```bash
-make run
-```
+- `tools/test-dropdown.sh` runs Objective-C checks for layer clipping and restoration, animation curves and timing, and display sizing. It needs macOS Command Line Tools. The full app build is a separate check.
+- For a visual check, open the hotkey window on each display, confirm keyboard focus and the two lower curves, click away, then reopen. Resize the window and compare a regular window and a side hotkey. Check blur and full-screen transitions on your own macOS version.
+- AppKit still reserves space for the menu bar. The fork suppresses the decorative outline on this window to avoid a second rounded stroke. When a slide would cross another display, iTerm2 may fade the window in place.
+- The packaged build uses `org.shaoormunir.iterm2.dropdown`, the `iTerm2-Dropdown` defaults suite and separate session socket names. It still uses your normal shell and dotfiles. It does not register iTerm2's document or URL handlers.
+- Scheduled upstream update checks are skipped in the packaged app. For updates, review new commits, update the submodules and rebuild. To switch back, quit the fork and open your original app. Removing the separate app leaves its preferences available for a later build.
 
-#### Architecture
+## Project and credits
 
-Builds target your native architecture by default. To produce a universal (arm64 + x86_64) binary:
+George Nachman and the [iTerm2 contributors](https://github.com/gnachman/iTerm2/graphs/contributors) maintain iTerm2. This fork is independent. See the [original README](README.upstream.md), [upstream documentation](https://iterm2.com/documentation.html), [license](LICENSE) and [additional notices](README.license). The inherited sponsorship links support the upstream project.
 
-```bash
-UNIVERSAL=1 make Development
-```
-
-#### Code signing
-
-Code signing is disabled by default to keep contributor builds simple. To enable it with the project's signing identity:
-
-```bash
-SIGNED=1 make Development
-```
-
-#### Building in Xcode
-
-If you prefer building from Xcode instead of the command line:
-
-1. Complete the **Clone** and **Setup** steps above.
-2. Configure code signing with your team ID:
-
-   ```bash
-   tools/set_team_id.sh YOUR_TEAM_ID
-   ```
-
-   This script updates `DEVELOPMENT_TEAM` in all Xcode project files (iTerm2 and its dependencies like Sparkle, SwiftyMarkdown, etc.) so code signing works with your identity.
-
-   **To find your team ID:** Open Keychain Access, find your "Apple Development" or "Developer ID" certificate, and look for the 10-character string in parentheses (e.g., "H7V7XYVQ7D").
-
-   **No Developer account?** Skip this step and select "Sign to Run Locally" in Xcode's Signing & Capabilities tab.
-
-3. Open `iTerm2.xcodeproj` in Xcode.
-4. Edit Scheme (Cmd-<) and set Build Configuration to **Development**.
-5. Press Cmd-R to build and run.
-
----
-
-## Development
-
-### Contributing
-
-We welcome contributions! Please read our [contribution guide](https://gitlab.com/gnachman/iterm2/-/wikis/How-to-Contribute) before submitting pull requests.
-
----
-
-## Bug Reports & Issues
-
-- **File bugs:** [iterm2.com/bugs](https://iterm2.com/bugs)
-- **Issue tracker:** [GitLab Issues](https://gitlab.com/gnachman/iterm2/issues)
-
-> **Note:** We use GitLab for issues because it provides better support for attachments.
-
----
-
-## Resources
-
-| Resource         | Link                                                              |
-| ---------------- | ----------------------------------------------------------------- |
-| Official Website | [iterm2.com](https://iterm2.com)                                  |
-| Documentation    | [iterm2.com/documentation](https://iterm2.com/documentation.html) |
-| Community        | [iTerm2 Discussions](https://gitlab.com/gnachman/iterm2/-/issues) |
-| Downloads        | [iterm2.com/downloads](https://iterm2.com/downloads.html)         |
-
----
-
-## License
-
-iTerm2 is distributed under the [GPLv3](LICENSE) license.
-
----
-
-## Support
-
-If you love iTerm2, consider:
-
-- Starring this repository
-- Spreading the word
-- [Sponsoring development](https://iterm2.com/donate.html)
-
----
-
-<div align="center">
-
-**Made by [George Nachman](https://github.com/gnachman) and [contributors](https://github.com/gnachman/iTerm2/graphs/contributors)**
-
-</div>
+For maintenance, start with [window selection](sources/TerminalView/PseudoTerminal+WindowStyle.m), [corner and size helpers](sources/TerminalView/iTermDropdown.h), [animation](sources/Hotkey/iTermProfileHotKey.m) and [packaging](tools/package-dropdown.sh). Keep generated libraries, user preferences and local build products out of commits. Report fork-specific issues here and include your macOS version, display layout and steps to reproduce. Remove private terminal text from screenshots and logs.

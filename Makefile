@@ -692,7 +692,9 @@ paranoid-pwmadapters: force
 	/usr/bin/sandbox-exec -f deps.sb $(MAKE) BUILD_DIR="$(BUILD_DIR)" pwmadapters
 
 # You probably want make paranoid-deps to avoid depending on Homebrew stuff.
-deps: force fatlibsixel CoreParse NMSSH bindeps libgit2 sparkle sfsymbolenum pwmadapters
+# Dropdown, 2026-12-14: the generated source is already in ThirdParty.
+# Set USE_BUNDLED_SYMBOLS=1 to rebuild binaries without the SF Symbols app.
+deps: force fatlibsixel CoreParse NMSSH bindeps libgit2 sparkle $(if $(filter 1,$(USE_BUNDLED_SYMBOLS)),,sfsymbolenum) pwmadapters
 
 sfsymbolenum:
 	cp submodules/SFSymbolEnum/Sources/SFSymbolEnum/* ThirdParty/SFSymbolEnum
