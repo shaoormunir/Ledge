@@ -9,6 +9,7 @@ out=$(cd "$out" && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 ditto --norsrc "$root/images/AppIcon/iTerm2 App Icon for Release.icon" "$tmp/Ledge.icon"
+cp "$root/images/AppIcon/LedgeCursor.svg" "$tmp/Ledge.icon/Assets/cursor.svg"
 python3 - "$tmp/Ledge.icon/icon.json" "$palette" <<'PY'
 import json,sys
 from pathlib import Path
@@ -24,10 +25,13 @@ def color(key):
 def gradient(top, bottom):
     return {"linear-gradient":[color(top),color(bottom)]}
 
-# Preserve the upstream geometry, mask and alternate tinted appearances.
+# Preserve the upstream bezel, dollar sign, mask and alternate tinted appearances.
 icon["fill"]=gradient("top","bottom")
 for layer in icon["groups"][0]["layers"]:
     name=layer["image-name"].split("@")[0]
+    if name=="cursor":
+        layer["image-name"]="cursor.svg"
+        layer["position"]={"scale":1,"translation-in-points":[0,0]}
     if name in ("cursor","dollar"):
         layer["fill"]=gradient(name+"Top",name+"Bottom")
 path.write_text(json.dumps(icon))

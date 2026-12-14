@@ -24,10 +24,22 @@ for strings in "$resources"/*.lproj/InfoPlist.strings; do
     plutil -replace CFBundleDisplayName -string Ledge "$strings"
 done
 plutil -replace SUEnableAutomaticChecks -bool NO "$plist"
-# Leave URL handlers and document associations to the installed release.
-for key in CFBundleURLTypes CFBundleDocumentTypes; do
-    plutil -remove "$key" "$plist" || true
-done
+# Keep terminal and iTerm2 file support. Registering capability does not
+# choose Ledge as the default. Leave browser and mail URL schemes alone.
+python3 - "$plist" <<'PYTHON'
+import plistlib, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+info = plistlib.loads(path.read_bytes())
+allowed = {"ssh", "telnet", "x-man-page", "iterm2", "gemini", "titan", "whois", "news", "gopher", "nntp", "wais"}
+handlers = []
+for entry in info.get("CFBundleURLTypes", []):
+    schemes = [s for s in entry.get("CFBundleURLSchemes", []) if s in allowed]
+    if schemes:
+        handlers.append(dict(entry, CFBundleURLSchemes=schemes))
+info["CFBundleURLTypes"] = handlers
+path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+PYTHON
 # Some synced folders add FinderInfo back to nested bundles during copying.
 xattr -rd com.apple.FinderInfo "$out" 2>/dev/null || true
 codesign --force --deep --sign - --timestamp=none "$out"
