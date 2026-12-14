@@ -8,9 +8,9 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-ditto --norsrc "$root/images/AppIcon/iTerm2 App Icon for Release.icon" "$tmp/Ledge.icon"
-cp "$root/images/AppIcon/LedgeCursor.svg" "$tmp/Ledge.icon/Assets/cursor.svg"
-python3 - "$tmp/Ledge.icon/icon.json" "$palette" <<'PY'
+ditto --norsrc "$root/images/AppIcon/iTerm2 App Icon for Release.icon" "$tmp/LedgeArrow.icon"
+cp "$root/images/AppIcon/LedgeCursor.svg" "$tmp/LedgeArrow.icon/Assets/cursor.svg"
+python3 - "$tmp/LedgeArrow.icon/icon.json" "$palette" <<'PY'
 import json,sys
 from pathlib import Path
 path=Path(sys.argv[1])
@@ -36,8 +36,8 @@ for layer in icon["groups"][0]["layers"]:
         layer["fill"]=gradient(name+"Top",name+"Bottom")
 path.write_text(json.dumps(icon))
 PY
-xcrun actool "$tmp/Ledge.icon" "$root/MenuTips.xcassets" --compile "$out" \
-    --output-format human-readable-text --output-partial-info-plist "$tmp/asset.plist" --app-icon Ledge \
+xcrun actool "$tmp/LedgeArrow.icon" "$root/MenuTips.xcassets" --compile "$out" \
+    --output-format human-readable-text --output-partial-info-plist "$tmp/asset.plist" --app-icon LedgeArrow \
     --enable-on-demand-resources NO --development-region en --target-device mac \
     --minimum-deployment-target 13.0 --platform macosx
-test -s "$out/Ledge.icns" && test -s "$out/Assets.car" || exit 1
+test -s "$out/LedgeArrow.icns" && test -s "$out/Assets.car" || exit 1

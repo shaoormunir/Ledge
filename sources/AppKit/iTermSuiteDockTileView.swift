@@ -11,13 +11,26 @@ class iTermSuiteDockTileView: NSView {
     private let suiteName: String
     private static let textColor = NSColor(srgbRed: 0.126, green: 0.810, blue: 0.174, alpha: 1.0)
 
-    // Installs a suite-name overlay on the app's dock tile if the app was
-    // launched with -suite. A no-op otherwise. Safe to call once at launch.
+    // Called once at launch. Ledge has its own artwork instead of a suite label.
     @objc(configureDockTileIfNeeded)
     static func configureDockTileIfNeeded() {
-        // Ledge has its own icon. Leave the development overlay for other suites.
-        guard Bundle.main.bundleIdentifier != "org.shaoormunir.iterm2.dropdown",
-              iTermAdvancedSettingsModel.showSuiteNameInDockIcon() else {
+        if Bundle.main.bundleIdentifier == "org.shaoormunir.iterm2.dropdown" {
+            // Read the packaged artwork directly. The Dock may still have the
+            // previous build's icon cached under the same bundle identifier.
+            guard let url = Bundle.main.url(forResource: "LedgeArrow", withExtension: "icns"),
+                  let image = NSImage(contentsOf: url) else {
+                return
+            }
+            let tile = NSApp.dockTile
+            let view = NSImageView(frame: NSRect(origin: .zero, size: tile.size))
+            view.autoresizingMask = [.width, .height]
+            view.imageScaling = .scaleProportionallyUpOrDown
+            view.image = image
+            tile.contentView = view
+            tile.display()
+            return
+        }
+        guard iTermAdvancedSettingsModel.showSuiteNameInDockIcon() else {
             return
         }
         guard let suiteName = iTermUserDefaults.customSuiteName(), !suiteName.isEmpty else {

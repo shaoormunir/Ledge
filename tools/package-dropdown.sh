@@ -13,11 +13,14 @@ plist="$out/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string org.shaoormunir.iterm2.dropdown "$plist"
 plutil -replace CFBundleName -string "Ledge" "$plist"
 plutil -replace CFBundleDisplayName -string "Ledge" "$plist"
+# Distinguish this packaging revision from earlier same-day builds in Launch Services.
+version=$(plutil -extract CFBundleVersion raw "$plist")
+plutil -replace CFBundleVersion -string "$version.1" "$plist"
 # Compile the layered macOS icon alongside the existing menu assets.
 resources="$out/Contents/Resources"
 "$(dirname "$0")/ledge-icon.sh" "$resources"
-plutil -replace CFBundleIconFile -string Ledge "$plist"
-plutil -replace CFBundleIconName -string Ledge "$plist"
+plutil -replace CFBundleIconFile -string LedgeArrow "$plist"
+plutil -replace CFBundleIconName -string LedgeArrow "$plist"
 for strings in "$resources"/*.lproj/InfoPlist.strings; do
     [[ -f "$strings" ]] || continue
     plutil -replace CFBundleName -string Ledge "$strings"
@@ -44,3 +47,4 @@ PYTHON
 xattr -rd com.apple.FinderInfo "$out" 2>/dev/null || true
 codesign --force --deep --sign - --timestamp=none "$out"
 codesign --verify --deep --strict "$out"
+touch "$out"

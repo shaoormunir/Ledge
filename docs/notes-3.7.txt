@@ -18,6 +18,7 @@ Improvements
   keeps your existing profiles and hotkey.
 - Blur stays on during the slide so the
   background stays consistent as it settles.
-- The Ledge icon has a downward cursor.
+- The Ledge Dock icon shows a downward arrow
+  beside the dollar sign.
 - Ledge can be the default terminal and open
   iTerm2 documents and terminal links.
