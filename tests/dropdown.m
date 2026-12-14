@@ -25,8 +25,22 @@ int main(void) {
         for (id bad in @[ @"bad", @[], @[ @30 ], @[ @30, @101 ], @[ @0, @50 ], @[ @50, @"x" ] ]) {
             assert(NSEqualRects(iTermDropdownFrame(profile, visible, bad), profile));
         }
+        NSRect display = NSMakeRect(-5120, 40, 5120, 1440);
+        assert(NSMaxY(iTermDropdownAtTop(wide, display, 0)) == 1480);
+        assert(NSMaxY(iTermDropdownAtTop(wide, display, 32)) == 1448);
         for (NSNumber *flipped in @[ @YES, @NO ]) {
             CALayer *layer = [CALayer layer];
+            CALayer *parent = [CALayer layer];
+            parent.geometryFlipped = flipped.boolValue;
+            [parent addSublayer:layer];
+            layer.frame = CGRectMake(0, 0, 200, 300);
+            CABasicAnimation *show = iTermDropdownSlide(layer, YES, 0.24);
+            CABasicAnimation *hide = iTermDropdownSlide(layer, NO, 0.16);
+            assert([show.fromValue doubleValue] == (flipped.boolValue ? -150 : 450));
+            assert([show.toValue doubleValue] == 150);
+            assert([show.fromValue isEqual:hide.toValue]);
+            assert([show.toValue isEqual:hide.fromValue]);
+            assert(layer.position.y == 150 && layer.bounds.size.height == 300);
             layer.cornerRadius = 4;
             const CACornerMask saved = layer.maskedCorners;
             iTermDropdownMaskState state = { 0 };

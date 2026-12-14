@@ -4,9 +4,13 @@ iTerm2 Dropdown fork, 2026-12-14
 
 Improvements
 
-- Top hotkey windows now meet the menu bar
-  with square upper corners. The lower corners
-  stay rounded.
+- Floating top hotkey windows now reach the
+  screen edge over the menu bar. The lower
+  corners stay rounded. Displays with a notch
+  keep the top safe area clear.
+- The terminal slides without moving the
+  window or fading the text. Reduce Motion
+  skips the slide.
 - The dropdown slows as it opens and closes
   faster. You can set the two durations and
   choose a window size for each display.

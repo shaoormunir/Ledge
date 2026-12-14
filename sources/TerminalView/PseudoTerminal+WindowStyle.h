@@ -18,6 +18,11 @@ static inline BOOL iTermIsTopDropdown(iTermWindowType type, iTermHotkeyWindowTyp
            (type == WINDOW_TYPE_TOP_PERCENTAGE || type == WINDOW_TYPE_TOP_CELLS);
 }
 
+static inline BOOL iTermDropdownCoversMenuBar(iTermWindowType type, iTermHotkeyWindowType hotkey) {
+    return iTermIsTopDropdown(type, hotkey) &&
+        (hotkey == iTermHotkeyWindowTypeFloatingPanel || hotkey == iTermHotkeyWindowTypeFloatingWindow);
+}
+
 @interface PseudoTerminal (WindowStyle)
 
 - (void)applyDropdownStyleForType:(iTermWindowType)type;

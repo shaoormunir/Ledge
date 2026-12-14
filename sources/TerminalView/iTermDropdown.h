@@ -16,11 +16,39 @@ static inline NSTimeInterval iTermDropdownDuration(id overrideValue,
 }
 
 static inline CAMediaTimingFunction *iTermDropdownCurve(BOOL opening) {
-    return opening ? [CAMediaTimingFunction functionWithControlPoints:0.20f :0.80f :0.20f :1.0f]
+    return opening ? [CAMediaTimingFunction functionWithControlPoints:0.28f :0.08f :0.24f :1.0f]
                    : [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
 }
 
-// Preserve the canonical top edge (including menu bar and safe-area insets).
+// Move the presentation layer only. The window and terminal grid stay at the
+// final size and position, even if the target display has a different scale.
+static NSString *const iTermDropdownSlideKey = @"iTermDropdownSlide";
+
+static inline CABasicAnimation *iTermDropdownSlide(CALayer *layer, BOOL opening,
+                                                  NSTimeInterval duration) {
+    const CGFloat shown = layer.position.y;
+    const CGFloat distance = CGRectGetHeight(layer.bounds);
+    const CGFloat hidden = shown + (layer.superlayer.geometryFlipped ? -distance : distance);
+    CALayer *presentation = [layer animationForKey:iTermDropdownSlideKey] ? layer.presentationLayer : nil;
+    CABasicAnimation *slide = [CABasicAnimation animationWithKeyPath:@"position.y"];
+    slide.fromValue = @(presentation ? presentation.position.y : (opening ? hidden : shown));
+    slide.toValue = @(opening ? shown : hidden);
+    slide.duration = duration;
+    slide.timingFunction = iTermDropdownCurve(opening);
+    // Keep the last frame until AppKit has hidden the window on the main thread.
+    slide.fillMode = kCAFillModeBoth;
+    slide.removedOnCompletion = NO;
+    return slide;
+}
+
+static inline NSRect iTermDropdownAtTop(NSRect frame, NSRect display, CGFloat safeTop) {
+    if (!NSIsEmptyRect(display) && !NSIsEmptyRect(frame)) {
+        frame.origin.y = NSMaxY(display) - safeTop - NSHeight(frame);
+    }
+    return frame;
+}
+
+// Size relative to the usable area, before anchoring the upper edge.
 // A missing or invalid pair leaves the profile's native sizing untouched.
 static inline NSRect iTermDropdownFrame(NSRect frame, NSRect visible, id percentages) {
     if (![percentages isKindOfClass:NSArray.class] || [percentages count] != 2 ||

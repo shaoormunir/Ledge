@@ -2576,6 +2576,10 @@ ITERM_WEAKLY_REFERENCEABLE
         return NO;
     }
     iTermProfileHotKey *profileHotKey = [[iTermHotKeyController sharedInstance] profileHotKeyForWindowController:self];
+    if (iTermDropdownCoversMenuBar(self.windowType, self.hotkeyWindowType)) {
+        // AppKit's default constraint would move it back under the menu bar.
+        return NO;
+    }
     return !([profileHotKey rollingIn] || [profileHotKey rollingOut]);
 }
 
@@ -6440,6 +6444,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         NSDictionary *sizes = [[iTermUserDefaults userDefaults] dictionaryForKey:@"DropdownDisplaySizes"];
         result = iTermDropdownFrame(result, screenVisibleFrameIgnoringHiddenDock, sizes[screen.localizedName]);
     }
+    if (screen && iTermDropdownCoversMenuBar(windowType, self.hotkeyWindowType)) {
+        result = iTermDropdownAtTop(result, screen.frame, screen.safeAreaInsets.top);
+    }
     return result;
 }
 
@@ -8457,6 +8464,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 - (void)enableBlur:(double)radius
 {
     id window = [self window];
+    if ([self.window.contentView.layer animationForKey:iTermDropdownSlideKey]) {
+        return;  // The system blur covers the entire window, even its empty part.
+    }
     if (nil != window &&
         [window respondsToSelector:@selector(enableBlur:)]) {
         [window enableBlur:radius];

@@ -104,6 +104,10 @@ final class DropdownWindowTests: XCTestCase {
                                                 hotkeyWindowType: .floatingPanel)
         defer { fixture.close() }
         let window = fixture.window
+        let screen = try XCTUnwrap(window.screen)
+        let frame = fixture.terminal.canonicalFrame(for: screen)
+        XCTAssertEqual(frame.maxY, screen.frame.maxY - screen.safeAreaInsets.top, accuracy: 0.5)
+        XCTAssertEqual(window.constrainFrameRect(frame, to: screen), frame)
         XCTAssertTrue(window.canBecomeKey)
         XCTAssertTrue(window.styleMask.contains(.nonactivatingPanel))
         XCTAssertFalse(window.styleMask.contains(.titled))

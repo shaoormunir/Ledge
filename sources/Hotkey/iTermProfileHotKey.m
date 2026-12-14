@@ -66,6 +66,8 @@ static NSString *const kArrangement = @"Arrangement";
     BOOL _activationPending;
     iTermHotkeyRollOutStage _rollOutStage;
     void (^_cancelAnimation)(void);
+    NSUInteger _dropdownGeneration;
+    BOOL _dropdownHadShadow;
 
     // macOS 26+: set while we're waiting for iTerm2 to resign active before
     // ordering out the hotkey window. See -deferOrderOutUntilResignActive.
@@ -315,6 +317,9 @@ static NSString *const kArrangement = @"Arrangement";
         return NSNormalWindowLevel;
     }
     DLog(@"Use main menu window level (I am key, no detected panels are open)");
+    if (iTermDropdownCoversMenuBar(self.windowController.windowType, self.hotkeyWindowType)) {
+        return NSStatusWindowLevel;
+    }
     NSWindowLevel windowLevelJustBelowNotificiations = NSMainMenuWindowLevel - 2;
     // These are the window levels in play:
     //
@@ -518,21 +523,65 @@ static NSString *const kArrangement = @"Arrangement";
     }];
 }
 
-- (void)configureAnimation:(NSAnimationContext *)context opening:(BOOL)opening {
-    const NSTimeInterval base = [iTermAdvancedSettingsModel hotkeyTermAnimationDuration];
-    if (iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
-        NSString *key = opening ? @"DropdownOpenDuration" : @"DropdownCloseDuration";
-        id value = [[iTermUserDefaults userDefaults] objectForKey:key];
-        context.duration = iTermDropdownDuration(value, base, opening);
-        context.timingFunction = iTermDropdownCurve(opening);
-    } else {
-        context.duration = base;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+- (void)finishDropdownSlideInWindow:(NSWindow *)window {
+    ++_dropdownGeneration;
+    [window.contentView.layer removeAnimationForKey:iTermDropdownSlideKey];
+    window.hasShadow = _dropdownHadShadow;
+}
+
+- (void)slideDropdownOpening:(BOOL)opening causedByKeypress:(BOOL)causedByKeypress {
+    NSWindow *window = self.windowController.window;
+    CALayer *layer = window.contentView.layer;
+    if (opening) {
+        [self updateWindowLevel];
+        [window.contentView layoutSubtreeIfNeeded];
+        [window displayIfNeeded];
     }
+    NSString *key = opening ? @"DropdownOpenDuration" : @"DropdownCloseDuration";
+    id value = [[iTermUserDefaults userDefaults] objectForKey:key];
+    const NSTimeInterval duration = iTermDropdownDuration(value, [iTermAdvancedSettingsModel hotkeyTermAnimationDuration], opening);
+    const NSUInteger generation = ++_dropdownGeneration;
+    if (![layer animationForKey:iTermDropdownSlideKey]) {
+        _dropdownHadShadow = window.hasShadow;
+    }
+    if (!opening) {
+        _rollingIn = NO;
+    }
+    void (^finish)(void) = ^{
+        if (generation != self->_dropdownGeneration || self.windowController.window != window) {
+            return;
+        }
+        window.alphaValue = opening ? 1 : 0;
+        [self finishDropdownSlideInWindow:window];
+        if (opening) {
+            [self rollInFinished];
+        } else {
+            [self didFinishRollingOut:causedByKeypress];
+        }
+    };
+    if (!layer || duration == 0 || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        finish();
+        return;
+    }
+
+    // AppKit's window animator moved and faded a large, live, blurred window
+    // at once. Let the compositor translate its existing backing layer instead.
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [CATransaction setCompletionBlock:finish];
+    window.hasShadow = NO;
+    [self.windowController.ptyWindow disableBlur];
+    [layer addAnimation:iTermDropdownSlide(layer, opening, duration) forKey:iTermDropdownSlideKey];
+    window.alphaValue = 1;
+    [CATransaction commit];
 }
 
 - (void)rollInAnimatingInDirection:(iTermAnimationDirection)direction {
     [self moveToPreferredScreen];
+    if (iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+        [self slideDropdownOpening:YES causedByKeypress:NO];
+        return;
+    }
     self.windowController.window.alphaValue = 0;
 
     NSRect destination = [self preferredFrameForWindowController:self.windowController];
@@ -545,7 +594,8 @@ static NSString *const kArrangement = @"Arrangement";
     }
 
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext * _Nonnull context) {
-        [self configureAnimation:context opening:YES];
+        [context setDuration:[iTermAdvancedSettingsModel hotkeyTermAnimationDuration]];
+        [context setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn]];
         [self.windowController.window.animator setFrame:destination display:NO];
         [self.windowController.window.animator setAlphaValue:1];
     }
@@ -556,6 +606,10 @@ static NSString *const kArrangement = @"Arrangement";
 
 - (void)rollOutAnimatingInDirection:(iTermAnimationDirection)direction causedByKeypress:(BOOL)causedByKeypress {
     _activationPending = NO;
+    if (iTermIsTopDropdown(self.windowController.windowType, self.windowController.hotkeyWindowType)) {
+        [self slideDropdownOpening:NO causedByKeypress:causedByKeypress];
+        return;
+    }
     NSRect source = self.windowController.window.frame;
     NSRect destination = source;
     destination.origin = [self hiddenOriginForScreen:self.windowController.window.screen];
@@ -566,7 +620,8 @@ static NSString *const kArrangement = @"Arrangement";
     __block BOOL canceled = NO;
 
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext * _Nonnull context) {
-        [self configureAnimation:context opening:NO];
+        [context setDuration:[iTermAdvancedSettingsModel hotkeyTermAnimationDuration]];
+        [context setTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn]];
         [self.windowController.window.animator setFrame:destination display:NO];
         [self.windowController.window.animator setAlphaValue:0];
     }
@@ -921,7 +976,10 @@ static NSString *const kArrangement = @"Arrangement";
     if (_rollOutCancelable && self.rollingOut) {
         DLog(@"Cancelling roll out");
         if (_rollOutStage == iTermHotkeyRollOutStageAnimating) {
-            if (_cancelAnimation) {
+            if ([self.windowController.window.contentView.layer animationForKey:iTermDropdownSlideKey]) {
+                [self finishDropdownSlideInWindow:self.windowController.window];
+                [self.windowController.currentTab recheckBlur];
+            } else if (_cancelAnimation) {
                 _cancelAnimation();
                 _cancelAnimation = nil;
             }
@@ -1360,6 +1418,12 @@ static NSString *const kArrangement = @"Arrangement";
 }
 
 - (void)fastHideHotKeyWindow {
+    if ([self.windowController.window.contentView.layer animationForKey:iTermDropdownSlideKey]) {
+        [self finishDropdownSlideInWindow:self.windowController.window];
+        _rollingIn = NO;
+        _rollOutStage = iTermHotkeyRollOutStageNone;
+        _rollOutCancelable = NO;
+    }
     DLog(@"fastHideHotKeyWindow");
     [self.windowController.window orderOut:nil];
     self.windowController.window.alphaValue = 0;

@@ -171,3 +171,78 @@ static struct objc_method_description RevFindMethodDescription(Protocol *proto, 
 }
 
 @end
+
+// Dropdown fork, 2026-12-14. Drive the production slide on an empty layer-backed
+// window so the test needs neither a running shell nor a global shortcut.
+#import "iTermProfileHotKey.h"
+#import "PseudoTerminal.h"
+#import "../sources/TerminalView/iTermDropdown.h"
+
+@interface iTermProfileHotKey (DropdownTesting)
+- (void)slideDropdownOpening:(BOOL)opening causedByKeypress:(BOOL)keypress;
+@end
+
+@interface DropdownSlideController : NSWindowController
+@end
+
+@implementation DropdownSlideController
+- (id)ptyWindow { return nil; }
+@end
+
+@interface DropdownSlideHotKey : iTermProfileHotKey
+@property(nonatomic, strong) DropdownSlideController *testController;
+@property(nonatomic, strong) XCTestExpectation *opened;
+@property(nonatomic, strong) XCTestExpectation *closed;
+@end
+
+@implementation DropdownSlideHotKey
+- (PseudoTerminal<iTermWeakReference> *)windowController { return (id)self.testController; }
+- (void)updateWindowLevel {}
+- (void)rollInFinished { [self.opened fulfill]; }
+- (void)didFinishRollingOut:(BOOL)keypress { [self.closed fulfill]; }
+@end
+
+@interface DropdownSlideTests : XCTestCase
+@end
+
+@implementation DropdownSlideTests
+- (void)testSlideFinishesWithoutMovingTheWindow {
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 300, 420, 240)
+                                                 styleMask:NSWindowStyleMaskBorderless
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+    window.releasedWhenClosed = NO;
+    window.opaque = NO;
+    window.backgroundColor = NSColor.clearColor;
+    window.contentView.wantsLayer = YES;
+    window.alphaValue = 0;
+    [window orderFront:nil];
+    NSRect frame = window.frame;
+    DropdownSlideHotKey *key = [[DropdownSlideHotKey alloc] initWithShortcuts:@[]
+                                                        hasModifierActivation:NO
+                                                           modifierActivation:0
+                                                                      profile:@{ @"Guid": NSUUID.UUID.UUIDString }];
+    key.testController = [[DropdownSlideController alloc] initWithWindow:window];
+    key.opened = [self expectationWithDescription:@"Opening finished"];
+    [key slideDropdownOpening:YES causedByKeypress:NO];
+    [self waitForExpectationsWithTimeout:2 handler:nil];
+    XCTAssertTrue(NSEqualRects(frame, window.frame));
+    XCTAssertEqual(window.alphaValue, 1);
+    XCTAssertNil([window.contentView.layer animationForKey:iTermDropdownSlideKey]);
+    key.closed = [self expectationWithDescription:@"Closing finished"];
+    [key slideDropdownOpening:NO causedByKeypress:YES];
+    [self waitForExpectationsWithTimeout:2 handler:nil];
+    XCTAssertTrue(NSEqualRects(frame, window.frame));
+    XCTAssertEqual(window.alphaValue, 0);
+    XCTAssertNil([window.contentView.layer animationForKey:iTermDropdownSlideKey]);
+    if (!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        key.opened = nil;
+        key.closed = [self expectationWithDescription:@"Interrupted slide finished"];
+        [key slideDropdownOpening:YES causedByKeypress:NO];
+        [key slideDropdownOpening:NO causedByKeypress:YES];
+        [self waitForExpectationsWithTimeout:2 handler:nil];
+        XCTAssertEqual(window.alphaValue, 0);
+    }
+    [window close];
+}
+@end

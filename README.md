@@ -1,6 +1,6 @@
 # iTerm2 Dropdown
 
-A top-edge hotkey terminal for macOS. Press a shortcut and the terminal slides down from the menu bar. The top corners are square, the bottom corners are rounded, and the window can hide when you click away.
+A top-edge hotkey terminal for macOS. Press a shortcut and the terminal slides down from the top of the display. The top corners are square, the bottom corners are rounded, and the window can hide when you click away.
 
 [Builds](https://github.com/shaoormunir/iTerm2-Dropdown/actions/workflows/dropdown.yml) · [Changes from iTerm2](https://github.com/shaoormunir/iTerm2-Dropdown/compare/cd0e2058186d69b6610a6d1ff12df170f5c90bd0...dropdown) · [Upstream project](https://github.com/gnachman/iTerm2) · [License](LICENSE)
 
@@ -10,8 +10,8 @@ A top-edge hotkey terminal for macOS. Press a shortcut and the terminal slides d
 
 | Feature | Behavior |
 | --- | --- |
-| Window shape | Top-edge hotkey windows use a borderless frame with a 12-point radius on the two lower corners. The top meets the usable screen edge below the menu bar. |
-| Motion | The window slows down as it opens. Closing takes 70% of the opening baseline. You can set the two durations independently. |
+| Window shape | Top-edge hotkey windows use a borderless frame with a 12-point radius on the two lower corners. Floating dropdowns cover the menu bar within their width. Screens with a camera cutout keep their safe top inset. |
+| Motion | Core Animation slides the terminal content while the window and grid stay fixed. The slide eases into place. Closing takes 70% of the opening baseline. You can set the two durations independently. |
 | Multiple displays | Use the profile size everywhere or give individual displays their own width and height. The terminal stays horizontally centered. |
 | Appearance | The fork uses iTerm2's profile colors, fonts, transparency and blur. There is no forced color scheme. |
 | Other windows | Regular windows, ordinary top-aligned windows and hotkeys on other edges keep the upstream frame and animation behavior. |
@@ -95,12 +95,12 @@ defaults delete iTerm2-Dropdown DropdownDisplaySizes
 
 ## Testing and limitations
 
-On December 14, 2026, the development app built locally on Apple silicon with Xcode 27.2. The standalone checks and eight native window tests passed. They verify window styles, the corner mask and keyboard focus. Animation smoothness and blur still need a visual check on the target display.
+On December 14, 2026, the development app built locally on Apple silicon with Xcode 27.2. The standalone checks and nine native window tests passed. They verify top alignment, interrupted slides, window styles, the corner mask and keyboard focus. Animation smoothness and blur still need a visual check on the target display.
 
-- `tools/test-dropdown.sh` runs Objective-C checks for layer clipping and restoration, animation curves and timing, and display sizing. It needs macOS Command Line Tools. The full app build is a separate check.
-- After building with full Xcode, run `tools/run_tests.expect ModernTests/DropdownWindowTests ModernTests/WindowStyleChangeFocusTests` for native window and focus checks. These tests create temporary windows in iTerm2's test host.
+- `tools/test-dropdown.sh` runs Objective-C checks for layer clipping and restoration, animation curves and timing, and display sizing. It needs macOS Command Line Tools. The tests also cover top alignment and slide direction.
+- After building with full Xcode, run `tools/run_tests.expect ModernTests/DropdownSlideTests ModernTests/DropdownWindowTests ModernTests/WindowStyleChangeFocusTests` for native window and focus checks. These tests create temporary windows in iTerm2's test host.
 - For a visual check, open the hotkey window on each display, confirm keyboard focus and the two lower curves, click away, then reopen. Resize the window and compare a regular window and a side hotkey. Check blur and full-screen transitions on your own macOS version.
-- AppKit still reserves space for the menu bar. The fork suppresses the decorative outline on this window to avoid a second rounded stroke. When a slide would cross another display, iTerm2 may fade the window in place.
+- Disable **Floating window** to leave the menu bar exposed. System background blur and the window shadow pause during the slide and return when it opens. The decorative outline stays off to avoid a second rounded stroke. macOS **Reduce Motion** skips the slide.
 - The packaged build uses `org.shaoormunir.iterm2.dropdown`, the `iTerm2-Dropdown` defaults suite and separate session socket names. It still uses your normal shell and dotfiles. It does not register iTerm2's document or URL handlers.
 - Scheduled upstream update checks are skipped in the packaged app. For updates, review new commits, update the submodules and rebuild. To switch back, quit the fork and open your original app. Removing the separate app leaves its preferences available for a later build.
 
